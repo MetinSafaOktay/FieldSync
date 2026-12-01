@@ -39,9 +39,26 @@ class SyncIndicator extends StatelessWidget {
           SyncStatus.idle => (const Icon(Icons.cloud_done_outlined), lastText),
         };
 
+        final badge = state.needsAttention > 0
+            ? state.needsAttention
+            : state.pending;
+        final details = [
+          tooltip,
+          if (state.pending > 0) l10n.pendingChanges(state.pending),
+          if (state.needsAttention > 0)
+            l10n.changesNeedAttention(state.needsAttention),
+        ].join('\n');
+
         return IconButton(
-          tooltip: tooltip,
-          icon: icon,
+          tooltip: details,
+          icon: Badge(
+            isLabelVisible: badge > 0,
+            backgroundColor: state.needsAttention > 0
+                ? Theme.of(context).colorScheme.error
+                : Theme.of(context).colorScheme.tertiary,
+            label: Text('$badge'),
+            child: icon,
+          ),
           onPressed: state.status == SyncStatus.syncing
               ? null
               : () => context.read<SyncCubit>().syncNow(),

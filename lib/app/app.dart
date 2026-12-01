@@ -28,7 +28,7 @@ class _FieldSyncAppState extends State<FieldSyncApp> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _syncIfSignedIn);
-    _syncIfSignedIn();
+    if (_auth.state.isAuthenticated) _sync.start();
   }
 
   void _syncIfSignedIn() {
@@ -53,7 +53,7 @@ class _FieldSyncAppState extends State<FieldSyncApp> {
       child: BlocListener<AuthCubit, AuthState>(
         listenWhen: (a, b) => a.user?.id != b.user?.id,
         listener: (context, state) =>
-            state.isAuthenticated ? _sync.syncNow() : _sync.reset(),
+            state.isAuthenticated ? _sync.start() : _sync.reset(),
         child: BlocBuilder<LocaleCubit, Locale?>(
           builder: (context, locale) => MaterialApp.router(
             onGenerateTitle: (context) => context.l10n.appTitle,
