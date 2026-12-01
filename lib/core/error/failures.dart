@@ -18,6 +18,18 @@ final class InvalidCredentialsFailure extends Failure {
   const InvalidCredentialsFailure([super.message]);
 }
 
+/// The account is valid but may not use this app (e.g. a technician
+/// signing in to the dispatcher panel).
+final class AccessDeniedFailure extends Failure {
+  const AccessDeniedFailure([super.message]);
+}
+
+/// The row changed on the server since it was loaded; the write was not
+/// applied (optimistic concurrency on `version`).
+final class StaleWriteFailure extends Failure {
+  const StaleWriteFailure([super.message]);
+}
+
 final class UnknownFailure extends Failure {
   const UnknownFailure([super.message]);
 }

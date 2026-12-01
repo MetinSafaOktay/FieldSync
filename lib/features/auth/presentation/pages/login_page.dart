@@ -7,19 +7,24 @@ import '../../../../core/l10n/l10n.dart';
 import '../cubit/login_cubit.dart';
 
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.subtitle});
+
+  /// Shown under the app name; defaults to the technician app's text.
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => getIt<LoginCubit>(),
-      child: const _LoginView(),
+      child: _LoginView(subtitle: subtitle),
     );
   }
 }
 
 class _LoginView extends StatefulWidget {
-  const _LoginView();
+  const _LoginView({this.subtitle});
+
+  final String? subtitle;
 
   @override
   State<_LoginView> createState() => _LoginViewState();
@@ -52,7 +57,10 @@ class _LoginViewState extends State<_LoginView> {
     return switch (failure) {
       InvalidCredentialsFailure() => l10n.loginInvalidCredentials,
       NetworkFailure() => l10n.loginNetworkError,
-      UnknownFailure() || ValidationFailure() => l10n.genericError,
+      AccessDeniedFailure() => l10n.loginAccessDenied,
+      UnknownFailure() ||
+      ValidationFailure() ||
+      StaleWriteFailure() => l10n.genericError,
     };
   }
 
@@ -90,7 +98,7 @@ class _LoginViewState extends State<_LoginView> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            l10n.loginSubtitle,
+                            widget.subtitle ?? l10n.loginSubtitle,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
