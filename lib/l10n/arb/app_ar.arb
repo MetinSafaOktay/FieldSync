@@ -86,5 +86,20 @@
   "rejectedInvalidTransition": "لم يعد تغيير الحالة هذا مسموحًا به.",
   "rejectedNoAccess": "لم يعد أمر العمل هذا مسندًا إليك.",
   "rejectedOther": "لم يقبل الخادم هذا التغيير.",
-  "workOrderHasIssue": "تغيير في أمر العمل هذا ينتظر قرارك."
+  "workOrderHasIssue": "تغيير في أمر العمل هذا ينتظر قرارك.",
+  "attachmentsSection": "الصور والتوقيع",
+  "noAttachments": "لا توجد صور بعد.",
+  "addPhoto": "إضافة صورة",
+  "takePhoto": "التقاط صورة",
+  "chooseFromGallery": "اختر من المكتبة",
+  "captureSignature": "توقيع العميل",
+  "customerSignature": "توقيع العميل",
+  "signatureTitle": "توقيع العميل",
+  "signatureHint": "اطلب من العميل التوقيع أدناه لتأكيد العمل.",
+  "clear": "مسح",
+  "saveSignature": "حفظ التوقيع",
+  "completeNeedsSignature": "يلزم توقيع العميل لإكمال أمر العمل.",
+  "issueAboutAttachment": "صورة أو توقيع",
+  "rejectedSignatureRequired": "يتطلب الخادم توقيع العميل قبل الإكمال.",
+  "rejectedUploadFailed": "تعذر رفع الملف."
 }

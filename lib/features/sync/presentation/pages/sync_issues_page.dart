@@ -81,6 +81,7 @@ class _IssueCard extends StatelessWidget {
     'work_orders' => l10n.issueAboutStatus,
     'checklist_items' => l10n.issueAboutChecklist,
     'work_order_notes' => l10n.issueAboutNote,
+    'attachments' => l10n.issueAboutAttachment,
     _ => issue.table,
   };
 
@@ -88,6 +89,12 @@ class _IssueCard extends StatelessWidget {
     final error = issue.error ?? '';
     if (error.contains('invalid status transition')) {
       return l10n.rejectedInvalidTransition;
+    }
+    if (error.contains('signature required')) {
+      return l10n.rejectedSignatureRequired;
+    }
+    if (error.startsWith('upload failed') || error == 'file not uploaded') {
+      return l10n.rejectedUploadFailed;
     }
     if (error == 'not_found' || error == 'forbidden') {
       return l10n.rejectedNoAccess;

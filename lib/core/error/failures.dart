@@ -37,4 +37,5 @@ enum ValidationCode {
   checklistIncomplete,
   workOrderClosed,
   emptyNote,
+  signatureRequired,
 }

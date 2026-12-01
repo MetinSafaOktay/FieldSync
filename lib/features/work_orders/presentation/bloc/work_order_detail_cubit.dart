@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:injectable/injectable.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/work_order.dart';
+import '../../domain/entities/work_order_enums.dart';
 import '../../domain/repositories/work_order_repository.dart';
 
 enum WorkOrderDetailStatus { loading, ready, notFound }
@@ -76,6 +78,9 @@ class WorkOrderDetailCubit extends Cubit<WorkOrderDetailState> {
   /// Returns whether the note was saved, so the page can clear its field.
   Future<bool> addNote(String body) =>
       _run(() => _repository.addNote(_id!, body));
+
+  Future<bool> addAttachment(AttachmentKind kind, Uint8List bytes) =>
+      _run(() => _repository.addAttachment(_id!, kind, bytes));
 
   Future<bool> _run(Future<void> Function() action) async {
     try {

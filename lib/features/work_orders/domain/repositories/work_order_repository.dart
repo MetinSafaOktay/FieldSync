@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../entities/work_order.dart';
+import '../entities/work_order_enums.dart';
 
 /// Work orders as stored on the device. Never touches the network: reads come
 /// from the local database and writes go to it plus the sync outbox, so every
@@ -18,4 +21,12 @@ abstract interface class WorkOrderRepository {
   Future<void> setChecklistItemDone(String itemId, {required bool done});
 
   Future<void> addNote(String workOrderId, String body);
+
+  /// Stores a photo (JPEG) or signature (PNG) on the device and queues it
+  /// for upload. Completing a work order requires a signature.
+  Future<void> addAttachment(
+    String workOrderId,
+    AttachmentKind kind,
+    Uint8List bytes,
+  );
 }

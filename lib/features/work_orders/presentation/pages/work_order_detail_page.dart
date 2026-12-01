@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/routes.dart';
 import '../../../../core/di/injection.dart';
@@ -12,8 +14,10 @@ import '../../../sync/presentation/widgets/pending_sync_icon.dart';
 import '../../domain/entities/work_order.dart';
 import '../../domain/entities/work_order_enums.dart';
 import '../bloc/work_order_detail_cubit.dart';
+import '../widgets/attachment_thumbnail.dart';
 import '../widgets/status_chip.dart';
 import '../widgets/work_order_labels.dart';
+import 'signature_page.dart';
 
 class WorkOrderDetailPage extends StatelessWidget {
   const WorkOrderDetailPage({required this.id, super.key});
@@ -38,6 +42,8 @@ class _DetailView extends StatelessWidget {
     ValidationFailure(code: ValidationCode.workOrderClosed) =>
       l10n.workOrderClosed,
     ValidationFailure(code: ValidationCode.emptyNote) => l10n.noteEmpty,
+    ValidationFailure(code: ValidationCode.signatureRequired) =>
+      l10n.completeNeedsSignature,
     _ => l10n.genericError,
   };
 
@@ -75,7 +81,7 @@ class _DetailView extends StatelessWidget {
           },
           bottomNavigationBar: detail == null
               ? null
-              : _StatusActionBar(workOrder: detail.workOrder),
+              : _StatusActionBar(detail: detail),
         );
       },
     );
@@ -83,13 +89,14 @@ class _DetailView extends StatelessWidget {
 }
 
 class _StatusActionBar extends StatelessWidget {
-  const _StatusActionBar({required this.workOrder});
+  const _StatusActionBar({required this.detail});
 
-  final WorkOrder workOrder;
+  final WorkOrderDetail detail;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final workOrder = detail.workOrder;
     final next = workOrder.status.next;
     if (next == null) return const SizedBox.shrink();
 
@@ -98,8 +105,17 @@ class _StatusActionBar extends StatelessWidget {
       WorkOrderStatus.inProgress => (l10n.actionStartWork, Icons.build),
       _ => (l10n.actionComplete, Icons.check_circle),
     };
-    final blocked =
-        next == WorkOrderStatus.completed && !workOrder.isChecklistComplete;
+    // Same rules as the repository and the server; shown up front so the
+    // technician knows what is missing before tapping.
+    final completing = next == WorkOrderStatus.completed;
+    final reason = !completing
+        ? null
+        : !workOrder.isChecklistComplete
+        ? l10n.completeNeedsChecklist
+        : !detail.hasSignature
+        ? l10n.completeNeedsSignature
+        : null;
+    final blocked = reason != null;
 
     return SafeArea(
       child: Padding(
@@ -112,7 +128,7 @@ class _StatusActionBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 8),
                 child: Text(
-                  l10n.completeNeedsChecklist,
+                  reason,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -254,9 +270,174 @@ class _DetailBody extends StatelessWidget {
             ),
           ),
         _Section(
+          title: l10n.attachmentsSection,
+          child: _AttachmentsSection(detail: detail, canAdd: editable),
+        ),
+        _Section(
           title: l10n.notesSection,
           child: _NotesSection(notes: detail.notes, canAdd: editable),
         ),
+      ],
+    );
+  }
+}
+
+class _AttachmentsSection extends StatefulWidget {
+  const _AttachmentsSection({required this.detail, required this.canAdd});
+
+  final WorkOrderDetail detail;
+  final bool canAdd;
+
+  @override
+  State<_AttachmentsSection> createState() => _AttachmentsSectionState();
+}
+
+class _AttachmentsSectionState extends State<_AttachmentsSection> {
+  /// Resizing a large photo can take a moment; show that something happens.
+  bool _busy = false;
+
+  Future<void> _busyWhile(Future<void> Function() work) async {
+    setState(() => _busy = true);
+    try {
+      await work();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addPhoto(BuildContext context) async {
+    final l10n = context.l10n;
+    final cubit = context.read<WorkOrderDetailCubit>();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(l10n.takePhoto),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(l10n.chooseFromGallery),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    await _busyWhile(() async {
+      // Resized and re-encoded as JPEG: field photos rarely need more, and
+      // the upload has to get through weak mobile connections.
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 75,
+      );
+      if (picked == null) return;
+      await cubit.addAttachment(
+        AttachmentKind.photo,
+        await picked.readAsBytes(),
+      );
+    });
+  }
+
+  Future<void> _captureSignature(BuildContext context) async {
+    final cubit = context.read<WorkOrderDetailCubit>();
+    final bytes = await Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const SignaturePage(),
+      ),
+    );
+    if (bytes != null) {
+      await _busyWhile(
+        () => cubit.addAttachment(AttachmentKind.signature, bytes),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final detail = widget.detail;
+    final canAdd = widget.canAdd && !_busy;
+    final photos = detail.attachments
+        .where((a) => a.kind == AttachmentKind.photo)
+        .toList();
+    final signatures = detail.attachments
+        .where((a) => a.kind == AttachmentKind.signature)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (photos.isEmpty && signatures.isEmpty && !_busy)
+          Text(
+            l10n.noAttachments,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (photos.isNotEmpty || _busy)
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              for (final a in photos)
+                AttachmentThumbnail(key: ValueKey(a.id), attachment: a),
+              if (_busy)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+            ],
+          ),
+        for (final a in signatures) ...[
+          const SizedBox(height: 12),
+          Text(l10n.customerSignature, style: theme.textTheme.labelMedium),
+          const SizedBox(height: 4),
+          AspectRatio(
+            aspectRatio: signatureAspectRatio,
+            child: AttachmentThumbnail(
+              key: ValueKey(a.id),
+              attachment: a,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ],
+        if (widget.canAdd) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: canAdd ? () => _addPhoto(context) : null,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(l10n.addPhoto),
+              ),
+              if (signatures.isEmpty)
+                OutlinedButton.icon(
+                  onPressed: canAdd ? () => _captureSignature(context) : null,
+                  icon: const Icon(Icons.draw_outlined),
+                  label: Text(l10n.captureSignature),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/error/failures.dart';
+import '../../../core/files/local_file_store.dart';
 import '../../../core/sync/outbox_writer.dart';
 import '../../../core/utils/clock.dart';
 import '../../auth/domain/repositories/auth_repository.dart';
@@ -18,7 +19,8 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
     this._db,
     this._outbox,
     this._auth,
-    this._clock, [
+    this._clock,
+    this._files, [
     @ignoreParam Uuid? uuid,
   ]) : _uuid = uuid ?? const Uuid();
 
@@ -26,6 +28,7 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
   final OutboxWriter _outbox;
   final AuthRepository _auth;
   final Clock _clock;
+  final LocalFileStore _files;
   final Uuid _uuid;
 
   // ---------------------------------------------------------------- reads
@@ -137,17 +140,25 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
               ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
             .watch();
 
+    final attachments =
+        (_db.select(_db.attachments)
+              ..where((t) => t.workOrderId.equals(id) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.capturedAt)]))
+            .watch();
+
     final me = _auth.currentUser?.id;
 
-    return Rx.combineLatest4(
+    return Rx.combineLatest5(
       header,
       checklist,
       notes,
+      attachments,
       _watchOutbox(workOrderId: id),
       (
         TypedResult? h,
         List<ChecklistItemRow> items,
         List<WorkOrderNoteRow> noteRows,
+        List<AttachmentRow> files,
         List<OutboxEntry> outbox,
       ) {
         if (h == null) return null;
@@ -177,6 +188,17 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
                 createdAt: n.createdAt,
                 isMine: n.authorId == me,
                 isPending: dirtyRows.contains(n.id),
+              ),
+          ],
+          attachments: [
+            for (final a in files)
+              WorkOrderAttachment(
+                id: a.id,
+                kind: AttachmentKind.fromWire(a.kind),
+                storagePath: a.storagePath,
+                capturedAt: a.capturedAt,
+                localPath: a.localPath,
+                isPending: !a.uploaded || dirtyRows.contains(a.id),
               ),
           ],
         );
@@ -210,6 +232,20 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
               .get();
       if (open.isNotEmpty) {
         throw const ValidationFailure(ValidationCode.checklistIncomplete);
+      }
+      // Same rule as the server's guard_work_order_write.
+      final signature =
+          await (_db.select(_db.attachments)
+                ..where(
+                  (t) =>
+                      t.workOrderId.equals(workOrderId) &
+                      t.deletedAt.isNull() &
+                      t.kind.equals(AttachmentKind.signature.name),
+                )
+                ..limit(1))
+              .getSingleOrNull();
+      if (signature == null) {
+        throw const ValidationFailure(ValidationCode.signatureRequired);
       }
     }
 
@@ -306,6 +342,66 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
         rowId: id,
         op: OutboxOp.insert,
         fields: {'work_order_id': workOrderId, 'body': text},
+        workOrderId: workOrderId,
+      );
+    });
+  }
+
+  @override
+  Future<void> addAttachment(
+    String workOrderId,
+    AttachmentKind kind,
+    Uint8List bytes,
+  ) async {
+    final wo = await (_db.select(
+      _db.workOrders,
+    )..where((t) => t.id.equals(workOrderId))).getSingle();
+    if (WorkOrderStatus.fromWire(wo.status).isClosed) {
+      throw const ValidationFailure(ValidationCode.workOrderClosed);
+    }
+
+    final id = _uuid.v4();
+    final (ext, mime) = switch (kind) {
+      AttachmentKind.photo => ('jpg', 'image/jpeg'),
+      AttachmentKind.signature => ('png', 'image/png'),
+    };
+    final storagePath = '$workOrderId/$id.$ext';
+    final localPath = 'attachments/$storagePath';
+    final now = _now();
+
+    // File first: a row must never point to a file that is not there.
+    await _files.write(localPath, bytes);
+    await _db.transaction(() async {
+      await _db
+          .into(_db.attachments)
+          .insert(
+            AttachmentsCompanion.insert(
+              id: id,
+              version: 0,
+              updatedAt: now,
+              workOrderId: workOrderId,
+              kind: kind.name,
+              storagePath: storagePath,
+              mimeType: mime,
+              sizeBytes: bytes.length,
+              capturedAt: now,
+              createdBy: _auth.currentUser?.id ?? '',
+              localPath: Value(localPath),
+              uploaded: const Value(false),
+            ),
+          );
+      await _outbox.record(
+        table: 'attachments',
+        rowId: id,
+        op: OutboxOp.insert,
+        fields: {
+          'work_order_id': workOrderId,
+          'kind': kind.name,
+          'storage_path': storagePath,
+          'mime_type': mime,
+          'size_bytes': bytes.length,
+          'captured_at': now.toIso8601String(),
+        },
         workOrderId: workOrderId,
       );
     });

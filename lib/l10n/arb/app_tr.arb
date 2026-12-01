@@ -86,5 +86,20 @@
   "rejectedInvalidTransition": "Bu durum değişikliğine artık izin verilmiyor.",
   "rejectedNoAccess": "Bu iş emri artık size atanmış değil.",
   "rejectedOther": "Sunucu bu değişikliği kabul etmedi.",
-  "workOrderHasIssue": "Bu iş emrindeki bir değişiklik kararınızı bekliyor."
+  "workOrderHasIssue": "Bu iş emrindeki bir değişiklik kararınızı bekliyor.",
+  "attachmentsSection": "Fotoğraflar ve imza",
+  "noAttachments": "Henüz fotoğraf yok.",
+  "addPhoto": "Fotoğraf ekle",
+  "takePhoto": "Fotoğraf çek",
+  "chooseFromGallery": "Galeriden seç",
+  "captureSignature": "Müşteri imzası al",
+  "customerSignature": "Müşteri imzası",
+  "signatureTitle": "Müşteri imzası",
+  "signatureHint": "İşi onaylamak için müşteriden aşağıya imza atmasını isteyin.",
+  "clear": "Temizle",
+  "saveSignature": "İmzayı kaydet",
+  "completeNeedsSignature": "İşi tamamlamak için müşteri imzası gerekir.",
+  "issueAboutAttachment": "Fotoğraf veya imza",
+  "rejectedSignatureRequired": "Sunucu, tamamlamadan önce müşteri imzası istiyor.",
+  "rejectedUploadFailed": "Dosya yüklenemedi."
 }

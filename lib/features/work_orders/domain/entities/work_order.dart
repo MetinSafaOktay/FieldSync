@@ -66,6 +66,23 @@ abstract class WorkOrderNote with _$WorkOrderNote {
   }) = _WorkOrderNote;
 }
 
+/// A photo or customer signature.
+@freezed
+abstract class WorkOrderAttachment with _$WorkOrderAttachment {
+  const factory WorkOrderAttachment({
+    required String id,
+    required AttachmentKind kind,
+    required String storagePath,
+    required DateTime capturedAt,
+
+    /// File on this device (relative to the local file store), if any.
+    String? localPath,
+
+    /// Not on the server yet (file or row still waiting).
+    @Default(false) bool isPending,
+  }) = _WorkOrderAttachment;
+}
+
 /// A work order with everything the detail screen needs.
 @freezed
 abstract class WorkOrderDetail with _$WorkOrderDetail {
@@ -73,5 +90,11 @@ abstract class WorkOrderDetail with _$WorkOrderDetail {
     required WorkOrder workOrder,
     required List<ChecklistItem> checklist,
     @Default([]) List<WorkOrderNote> notes,
+    @Default([]) List<WorkOrderAttachment> attachments,
   }) = _WorkOrderDetail;
+
+  const WorkOrderDetail._();
+
+  bool get hasSignature =>
+      attachments.any((a) => a.kind == AttachmentKind.signature);
 }
