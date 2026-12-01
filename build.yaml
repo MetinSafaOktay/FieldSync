@@ -1,0 +1,9 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Keep microsecond precision and UTC offsets of server timestamps;
+          # the incremental pull cursor depends on them.
+          store_date_time_values_as_text: true
+          named_parameters: true
