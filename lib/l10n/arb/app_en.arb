@@ -1,17 +1,29 @@
 {
   "@@locale": "en",
   "appTitle": "FieldSync",
-  "@appTitle": { "description": "Application name" },
+  "@appTitle": {
+    "description": "Application name"
+  },
   "workOrdersTitle": "Work orders",
-  "@workOrdersTitle": { "description": "Title of the work order list screen" },
+  "@workOrdersTitle": {
+    "description": "Title of the work order list screen"
+  },
   "workOrdersEmpty": "No work orders assigned to you yet.",
-  "@workOrdersEmpty": { "description": "Shown when the technician has no work orders" },
+  "@workOrdersEmpty": {
+    "description": "Shown when the technician has no work orders"
+  },
   "settingsTitle": "Settings",
-  "@settingsTitle": { "description": "Title of the settings screen" },
+  "@settingsTitle": {
+    "description": "Title of the settings screen"
+  },
   "languageLabel": "Language",
-  "@languageLabel": { "description": "Label of the language selector" },
+  "@languageLabel": {
+    "description": "Label of the language selector"
+  },
   "languageSystem": "System default",
-  "@languageSystem": { "description": "Option to follow the device language" },
+  "@languageSystem": {
+    "description": "Option to follow the device language"
+  },
   "languageEnglish": "English",
   "@languageEnglish": {},
   "languageTurkish": "Türkçe",
@@ -21,6 +33,103 @@
   "pendingChanges": "{count, plural, =0{All changes synced} =1{1 change waiting to sync} other{{count} changes waiting to sync}}",
   "@pendingChanges": {
     "description": "Sync status summary",
-    "placeholders": { "count": { "type": "int" } }
-  }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loginSubtitle": "Sign in to see your work orders",
+  "@loginSubtitle": {},
+  "emailLabel": "Email",
+  "@emailLabel": {},
+  "emailInvalid": "Enter a valid email address",
+  "@emailInvalid": {},
+  "passwordLabel": "Password",
+  "@passwordLabel": {},
+  "passwordRequired": "Enter your password",
+  "@passwordRequired": {},
+  "showPassword": "Show password",
+  "@showPassword": {},
+  "hidePassword": "Hide password",
+  "@hidePassword": {},
+  "signInButton": "Sign in",
+  "@signInButton": {},
+  "loginInvalidCredentials": "Email or password is incorrect.",
+  "@loginInvalidCredentials": {},
+  "loginNetworkError": "No connection. Signing in for the first time requires internet.",
+  "@loginNetworkError": {},
+  "genericError": "Something went wrong. Please try again.",
+  "@genericError": {},
+  "statusAssigned": "Assigned",
+  "@statusAssigned": {},
+  "statusEnRoute": "En route",
+  "@statusEnRoute": {},
+  "statusInProgress": "In progress",
+  "@statusInProgress": {},
+  "statusCompleted": "Completed",
+  "@statusCompleted": {},
+  "statusCancelled": "Cancelled",
+  "@statusCancelled": {},
+  "priorityLow": "Low priority",
+  "@priorityLow": {},
+  "priorityNormal": "Normal priority",
+  "@priorityNormal": {},
+  "priorityHigh": "High priority",
+  "@priorityHigh": {},
+  "priorityUrgent": "Urgent",
+  "@priorityUrgent": {},
+  "filterToday": "Today",
+  "@filterToday": {},
+  "filterOpen": "Open",
+  "@filterOpen": {},
+  "filterDone": "Done",
+  "@filterDone": {},
+  "searchHint": "Search number, customer, address",
+  "@searchHint": {},
+  "noMatchingWorkOrders": "No work orders match this filter.",
+  "@noMatchingWorkOrders": {},
+  "checklistProgress": "{done}/{total} done",
+  "@checklistProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "customerSection": "Customer",
+  "@customerSection": {},
+  "descriptionSection": "Description",
+  "@descriptionSection": {},
+  "checklistSection": "Checklist",
+  "@checklistSection": {},
+  "workOrderNotFound": "This work order is no longer available.",
+  "@workOrderNotFound": {},
+  "syncing": "Syncing…",
+  "@syncing": {},
+  "syncFailed": "Sync failed",
+  "@syncFailed": {},
+  "offline": "Offline",
+  "@offline": {},
+  "neverSynced": "Not synced yet",
+  "@neverSynced": {},
+  "lastSynced": "Last synced {time}",
+  "@lastSynced": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSection": "Account",
+  "@accountSection": {},
+  "signOut": "Sign out",
+  "@signOut": {},
+  "signOutConfirm": "Local data on this device will be removed. You can download it again after signing in.",
+  "@signOutConfirm": {},
+  "cancel": "Cancel",
+  "@cancel": {}
 }
