@@ -19,7 +19,9 @@ insert into r select 'new', public.create_work_order(
   p_assigned_to => '22222222-2222-2222-2222-222222222222',
   p_checklist => array['Check wiring', '  ', 'Test door cycle']);
 
-select is((select (wo).number from r where name = 'new'), 'WO-1005',
+-- Sequences are not transactional, so earlier runs may have used numbers.
+select ok(
+  (select substring((wo).number from '^WO-(\d+)$')::int > 1004 from r where name = 'new'),
   'numbers continue after the existing work orders');
 select is((select (wo).title from r where name = 'new'), 'Dock door sensor',
   'the title is trimmed');
