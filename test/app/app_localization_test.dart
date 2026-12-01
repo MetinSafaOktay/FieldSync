@@ -1,16 +1,19 @@
 import 'package:fieldsync/app/app.dart';
 import 'package:fieldsync/core/di/injection.dart';
+import 'package:fieldsync/features/auth/domain/entities/app_user.dart';
 import 'package:fieldsync/features/settings/presentation/cubit/locale_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_dependencies.dart';
 
 void main() {
-  setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    await getIt.reset();
-    await configureDependencies();
-  });
+  setUp(
+    () => setUpTestDependencies(
+      user: const AppUser(id: 'tech-1', email: 'tech@fieldsync.test'),
+    ),
+  );
+  tearDown(getIt.reset);
 
   Future<void> pumpWithLocale(WidgetTester tester, Locale locale) async {
     await getIt<LocaleCubit>().setLocale(locale);
