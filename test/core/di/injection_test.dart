@@ -12,7 +12,9 @@ import 'package:fieldsync/features/auth/domain/repositories/auth_repository.dart
 import 'package:fieldsync/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:fieldsync/features/auth/presentation/cubit/login_cubit.dart';
 import 'package:fieldsync/features/settings/presentation/cubit/locale_cubit.dart';
+import 'package:fieldsync/features/sync/domain/repositories/sync_issue_repository.dart';
 import 'package:fieldsync/features/sync/presentation/cubit/sync_cubit.dart';
+import 'package:fieldsync/features/sync/presentation/cubit/sync_issues_cubit.dart';
 import 'package:fieldsync/features/work_orders/domain/repositories/work_order_repository.dart';
 import 'package:fieldsync/features/work_orders/presentation/bloc/work_order_detail_cubit.dart';
 import 'package:fieldsync/features/work_orders/presentation/bloc/work_orders_bloc.dart';
@@ -59,6 +61,8 @@ void main() {
       ..get<LoginCubit>()
       ..get<LocaleCubit>()
       ..get<SyncCubit>()
+      ..get<SyncIssueRepository>()
+      ..get<SyncIssuesCubit>()
       ..get<WorkOrderRepository>()
       ..get<WorkOrdersBloc>()
       ..get<WorkOrderDetailCubit>();
