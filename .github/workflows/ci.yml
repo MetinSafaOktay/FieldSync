@@ -40,6 +40,13 @@ jobs:
       - name: Test
         run: flutter test
 
+      # The panel is only compiled here; the values are placeholders.
+      - name: Build dispatcher panel (web)
+        run: >
+          flutter build web -t lib/main_dispatcher.dart
+          --dart-define=SUPABASE_URL=http://127.0.0.1:54321
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=ci
+
   database:
     name: Database tests (pgTAP)
     runs-on: ubuntu-latest
