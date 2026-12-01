@@ -80,6 +80,10 @@ of its triggers fires, also while the app is in the background.
 
 ## Dispatcher panel
 
+**Live demo: <https://metinsafaoktay.github.io/FieldSync/>**, sign in as
+`dispatch@fieldsync.test` / `fieldsync-dev`. It runs against a shared demo project, so
+other visitors' changes show up live as well.
+
 The office side is a separate Flutter Web entry point (`lib/main_dispatcher.dart`) in the
 same codebase. It reuses the domain enums, theme, translations and sign-in screen, but none
 of the offline machinery: an office is assumed to be online, so the panel reads and writes
