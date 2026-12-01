@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'fieldsync'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,10 @@ class AppDatabase extends _$AppDatabase {
       },
       from2To3: (m, schema) async {
         await m.addColumn(schema.outbox, schema.outbox.baseFields);
+      },
+      from3To4: (m, schema) async {
+        await m.addColumn(schema.attachments, schema.attachments.localPath);
+        await m.addColumn(schema.attachments, schema.attachments.uploaded);
       },
     ),
   );

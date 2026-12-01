@@ -64,6 +64,13 @@ class Attachments extends Table with SyncColumns {
   IntColumn get sizeBytes => integer()();
   DateTimeColumn get capturedAt => dateTime()();
   TextColumn get createdBy => text()();
+
+  /// File on this device, relative to the app's file store (local only).
+  /// Absolute paths are not stored: iOS may move the app container.
+  TextColumn get localPath => text().nullable()();
+
+  /// Whether the file is in storage. Rows pulled from the server are.
+  BoolColumn get uploaded => boolean().withDefault(const Constant(true))();
 }
 
 /// Incremental pull position per server table.
