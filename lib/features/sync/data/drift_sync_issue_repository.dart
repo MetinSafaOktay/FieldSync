@@ -128,6 +128,12 @@ class DriftSyncIssueRepository implements SyncIssueRepository {
   });
 
   @override
-  Future<void> acceptServer(String issueId) =>
-      (_db.delete(_db.outbox)..where((o) => o.id.equals(issueId))).go();
+  Future<void> acceptServer(String issueId) => _db.transaction(() async {
+    final e = await _entry(issueId);
+    // A row that only ever existed on this device goes with its change.
+    if (e.op == OutboxOp.insert && e.status == OutboxStatus.rejected) {
+      await syncTablesByName[e.entityTable]!.deleteRow(_db, e.rowId);
+    }
+    await (_db.delete(_db.outbox)..where((o) => o.id.equals(issueId))).go();
+  });
 }

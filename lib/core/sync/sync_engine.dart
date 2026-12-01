@@ -5,12 +5,14 @@ import '../database/app_database.dart';
 import 'outbox_writer.dart';
 import 'pull_service.dart';
 import 'push_service.dart';
+import 'upload_service.dart';
 
 final class SyncResult {
-  const SyncResult({required this.push, required this.pull});
+  const SyncResult({required this.push, required this.pull, this.uploads = 0});
 
   final PushResult push;
   final PullResult pull;
+  final int uploads;
 }
 
 /// Outbox counts shown in the UI.
@@ -24,13 +26,16 @@ final class OutboxSummary {
   final int needsAttention;
 }
 
-/// One sync round: push local changes first, then pull. Pushing first means
-/// the pull already sees the server versions our own changes produced.
+/// One sync round: upload files, push local changes, then pull. Files go
+/// first so attachment rows (and a completion that needs a signature) can be
+/// accepted in the same round; pushing before pulling means the pull already
+/// sees the server versions our own changes produced.
 @lazySingleton
 class SyncEngine {
-  SyncEngine(this._db, this._push, this._pull);
+  SyncEngine(this._db, this._uploads, this._push, this._pull);
 
   final AppDatabase _db;
+  final UploadService _uploads;
   final PushService _push;
   final PullService _pull;
 
@@ -41,9 +46,10 @@ class SyncEngine {
   });
 
   Future<SyncResult> _sync() async {
+    final uploads = await _uploads.upload();
     final push = await _push.push();
     final pull = await _pull.pull();
-    return SyncResult(push: push, pull: pull);
+    return SyncResult(push: push, pull: pull, uploads: uploads);
   }
 
   Stream<OutboxSummary> watchOutbox() {

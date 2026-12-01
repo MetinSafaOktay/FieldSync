@@ -6,15 +6,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/error/network_errors.dart';
+import '../../../core/files/local_file_store.dart';
 import '../domain/entities/app_user.dart';
 import '../domain/repositories/auth_repository.dart';
 
 @LazySingleton(as: AuthRepository)
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client, this._db);
+  SupabaseAuthRepository(this._client, this._db, this._files);
 
   final SupabaseClient _client;
   final AppDatabase _db;
+  final LocalFileStore _files;
 
   static AppUser? _map(User? user) =>
       user == null ? null : AppUser(id: user.id, email: user.email ?? '');
@@ -67,6 +69,7 @@ class SupabaseAuthRepository implements AuthRepository {
       await _client.auth.signOut();
     } finally {
       await _db.clearAll();
+      await _files.clear();
     }
   }
 }

@@ -84,8 +84,15 @@ class PushService {
                   '${r.read(_db.outbox.entityTable)}/${r.read(_db.outbox.rowId)}',
             )
             .get();
+    // Attachment rows wait for their file; the server checks it exists.
+    final notUploaded =
+        await (_db.selectOnly(_db.attachments)
+              ..addColumns([_db.attachments.id])
+              ..where(_db.attachments.uploaded.equals(false)))
+            .map((r) => 'attachments/${r.read(_db.attachments.id)}')
+            .get();
     // A row with an unresolved conflict sends nothing until it is resolved.
-    final seen = blocked.toSet();
+    final seen = {...blocked, ...notUploaded};
     final batch = <OutboxEntry>[];
     for (final e in pending) {
       if (seen.add('${e.entityTable}/${e.rowId}')) batch.add(e);
