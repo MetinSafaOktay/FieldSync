@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/MetinSafaOktay/FieldSync/actions/workflows/ci.yml/badge.svg)](https://github.com/MetinSafaOktay/FieldSync/actions/workflows/ci.yml)
 
-Offline-first field service app for technicians, built with **Flutter** and **Supabase**.
+Offline-first field service app for technicians, built with **Flutter** and **Supabase**,
+with a live web panel for the office that plans and assigns the work.
 
 Technicians receive work orders, fill in checklists, take photos and collect customer
 signatures with no connection at all. Everything is written to a local database first
@@ -20,7 +21,8 @@ when the same work order was changed in the office in the meantime.
 - **Clean architecture**: feature-first layout, `data / domain / presentation` per feature
 - **Bloc** for state management, `get_it` + `injectable` for DI, `go_router` for navigation
 - **Localization**: English, Turkish and Arabic, with full right-to-left layout support
-- **Supabase**: Postgres with row level security, Auth and Storage; all schema changes as migrations
+- **Supabase**: Postgres with row level security, Auth, Storage and Realtime; all schema changes as migrations
+- **Dispatcher web panel**: the office creates, assigns and follows work orders live (Flutter Web)
 
 ## Architecture
 
@@ -56,13 +58,19 @@ flowchart LR
     pg[("Postgres<br/>RLS + write guards")]
     storage[("Storage<br/>attachments bucket")]
     auth["Auth"]
+    realtime["Realtime"]
     rpc --> pg
+    pg -- "change feed" --> realtime
   end
+
+  office["Dispatcher panel<br/>Flutter Web, always online"]
 
   engine -- "1 · upload files" --> storage
   engine -- "2 · push outbox" --> rpc
   engine -- "3 · pull updated_at > cursor" --> pg
   ui -. "sign in" .-> auth
+  office -- "create_work_order · versioned updates" --> pg
+  realtime -- "live board" --> office
 ```
 
 The UI never talks to the network. Pages render streams from the local database, user
@@ -70,11 +78,37 @@ actions go through repositories that write the row and its outbox entry in one
 transaction, and the sync engine moves data between the device and Supabase whenever one
 of its triggers fires, also while the app is in the background.
 
+## Dispatcher panel
+
+The office side is a separate Flutter Web entry point (`lib/main_dispatcher.dart`) in the
+same codebase. It reuses the domain enums, theme, translations and sign-in screen, but none
+of the offline machinery: an office is assumed to be online, so the panel reads and writes
+Supabase directly and stays current through Realtime.
+
+* **Live board**: every work order with status, technician, schedule and checklist progress,
+  filterable by status group, technician and free text. Rows that change on the server (a
+  technician starts a job, ticks an item) update within a second and are highlighted briefly.
+* **Create and assign**: `create_work_order` inserts the work order and its checklist in one
+  transaction and numbers it on the server (`WO-1005`, ...). Assignees must be technicians,
+  enforced by a trigger for every write path.
+* **Edit, reassign, cancel**: edits carry the `version` they were loaded at
+  (`update ... where version = ?`). If a technician changed the row meanwhile, nothing is
+  written and the office sees the current state first, the same optimistic concurrency the
+  sync protocol uses.
+* **Details**: checklist (the office can add or remove items), notes, photos and the
+  customer signature through short-lived signed URLs.
+* Only accounts with the dispatcher role get in; row level security grants dispatchers
+  everything and technicians only their own work, also on the Realtime feed.
+
+Office edits to title, schedule or assignment reach the technician's device on its next
+pull and merge silently with the technician's own changes (see conflict resolution above).
+
 ## Project structure
 
 ```
 lib/
   app/            app widget, routes and auth redirects
+  dispatcher/     office web panel: live board, work order form, details
   core/
     database/     Drift tables (local mirror of the server schema)
     sync/         sync engine: outbox, push, pull, conflict resolver, uploads
@@ -186,6 +220,12 @@ cp env/example.json env/dev.json   # then paste the publishable key from `supaba
 flutter run --dart-define-from-file=env/dev.json
 ```
 
+Run the dispatcher panel in Chrome:
+
+```bash
+flutter run -d chrome -t lib/main_dispatcher.dart --dart-define-from-file=env/dev.json
+```
+
 On an Android emulator, forward the port first so `127.0.0.1` reaches your machine:
 
 ```bash
@@ -197,6 +237,8 @@ Local backend:
 ```bash
 supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit
 ```
+
+Realtime stays enabled; the dispatcher board depends on it.
 
 This applies the migrations and seeds three test accounts (password `fieldsync-dev`):
 
@@ -229,3 +271,4 @@ Put the project URL and its publishable key into `env/prod.json` (same shape as
 - [x] Conflict resolution (field-level merge, review screen)
 - [x] Photos and signatures with upload queue
 - [x] Background sync, CI, demo
+- [x] Dispatcher web panel with live updates
