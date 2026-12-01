@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:fieldsync/core/background/background_sync.dart';
 import 'package:fieldsync/core/database/app_database.dart';
 import 'package:fieldsync/core/di/injection.dart';
 import 'package:fieldsync/core/files/local_file_store.dart';
@@ -62,6 +63,8 @@ void main() {
       ..get<RemoteFileStore>()
       ..get<UploadService>()
       ..get<SyncEngine>()
+      ..get<BackgroundSyncJob>()
+      ..get<BackgroundSyncScheduler>()
       ..get<AuthRepository>()
       ..get<AuthCubit>()
       ..get<LoginCubit>()

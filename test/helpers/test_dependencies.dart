@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fieldsync/core/background/background_sync.dart';
 import 'package:fieldsync/core/di/injection.dart';
 import 'package:fieldsync/core/network/connectivity_service.dart';
 import 'package:fieldsync/core/sync/pull_service.dart';
@@ -101,6 +102,16 @@ class MockPullService extends Mock implements PullService {}
 
 class MockSyncEngine extends Mock implements SyncEngine {}
 
+class FakeBackgroundScheduler implements BackgroundSyncScheduler {
+  bool enabled = false;
+
+  @override
+  Future<void> enable() async => enabled = true;
+
+  @override
+  Future<void> disable() async => enabled = false;
+}
+
 class FakeConnectivity implements ConnectivityService {
   FakeConnectivity({this.online = true});
 
@@ -177,7 +188,9 @@ Future<TestDeps> setUpTestDependencies({AppUser? user, DateTime? now}) async {
     ..registerSingleton<WorkOrderRepository>(repository)
     ..registerSingleton(LocaleCubit(prefs))
     ..registerSingleton(AuthCubit(auth))
-    ..registerSingleton(SyncCubit(engine, prefs, clock, connectivity))
+    ..registerSingleton(
+      SyncCubit(engine, prefs, clock, connectivity, FakeBackgroundScheduler()),
+    )
     ..registerFactory(() => LoginCubit(auth))
     ..registerFactory(() => WorkOrdersBloc(repository, clock))
     ..registerFactory(() => WorkOrderDetailCubit(repository));
