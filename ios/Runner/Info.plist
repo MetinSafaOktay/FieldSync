@@ -31,6 +31,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>FieldSync uses the camera to photograph completed work.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FieldSync attaches photos from your library to work orders.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
