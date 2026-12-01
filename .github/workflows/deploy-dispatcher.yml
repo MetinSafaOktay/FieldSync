@@ -1,0 +1,82 @@
+name: Deploy dispatcher panel
+
+# Publishes the dispatcher web panel to GitHub Pages, connected to the
+# hosted Supabase project. Configure once in the repository settings:
+#   * Pages: Source = GitHub Actions
+#   * Actions variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY
+#     (the publishable key is meant for clients; it ends up in the page)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - lib/**
+      - web/**
+      - pubspec.yaml
+      - pubspec.lock
+      - .github/workflows/deploy-dispatcher.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check configuration
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Set the SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY Actions variables."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.4
+          channel: stable
+          cache: true
+
+      - name: Generate code
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+          flutter gen-l10n
+
+      # Served from https://<user>.github.io/<repo>/, hence the base href.
+      # Routes use the URL hash, so deep links work without server rewrites.
+      - name: Build
+        run: >
+          flutter build web --release
+          -t lib/main_dispatcher.dart
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
