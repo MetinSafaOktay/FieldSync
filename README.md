@@ -206,6 +206,18 @@ This applies the migrations and seeds three test accounts (password `fieldsync-d
 | `tech.omar@fieldsync.test` | technician (1 work order) |
 | `dispatch@fieldsync.test` | dispatcher |
 
+### Hosted project
+
+The same migrations deploy to a hosted Supabase project:
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push --remote --include-seed   # seed only for a demo project
+```
+
+Put the project URL and its publishable key into `env/prod.json` (same shape as
+`env/example.json`) and run with `--dart-define-from-file=env/prod.json`.
+
 ## Roadmap
 
 - [x] Project skeleton, DI, routing, theming
