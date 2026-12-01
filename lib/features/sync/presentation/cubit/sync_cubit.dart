@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/background/background_sync.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/connectivity_service.dart';
 import '../../../../core/sync/sync_engine.dart';
@@ -65,7 +66,8 @@ class SyncCubit extends Cubit<SyncState> {
     this._engine,
     this._prefs,
     this._clock,
-    this._connectivity, {
+    this._connectivity,
+    this._background, {
     @ignoreParam Duration debounce = const Duration(seconds: 2),
   }) : _debounce = debounce,
        super(SyncState(lastSyncedAt: _readLast(_prefs)));
@@ -76,6 +78,7 @@ class SyncCubit extends Cubit<SyncState> {
   final SharedPreferences _prefs;
   final Clock _clock;
   final ConnectivityService _connectivity;
+  final BackgroundSyncScheduler _background;
   final Duration _debounce;
 
   StreamSubscription<OutboxSummary>? _outboxSub;
@@ -92,6 +95,8 @@ class SyncCubit extends Cubit<SyncState> {
   Future<void> start() async {
     if (_active) return syncNow();
     _active = true;
+    // Keeps the outbox draining while the app is closed.
+    await _background.enable();
     _outboxSub = _engine.watchOutbox().listen((o) {
       final grew = o.pending > state.pending;
       emit(
@@ -143,6 +148,7 @@ class SyncCubit extends Cubit<SyncState> {
   /// Stops automatic syncing and forgets sync state (sign out).
   Future<void> reset() async {
     await _stopListening();
+    await _background.disable();
     await _prefs.remove(_lastSyncedKey);
     emit(const SyncState());
   }
