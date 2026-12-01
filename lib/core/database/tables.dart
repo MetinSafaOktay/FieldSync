@@ -75,3 +75,41 @@ class SyncCursors extends Table {
   @override
   Set<Column<Object>> get primaryKey => {remoteTable};
 }
+
+/// Local changes waiting to be pushed to the server (outbox pattern).
+///
+/// One row per changed entity: further edits to the same row while it is
+/// still waiting are merged into the existing entry, so the base version
+/// stays the one the user actually started from.
+@DataClassName('OutboxEntry')
+class Outbox extends Table {
+  /// Idempotency key sent to the server (`change_id`).
+  TextColumn get id => text()();
+  TextColumn get entityTable => text()();
+  TextColumn get rowId => text()();
+
+  /// Work order the change belongs to, for "pending" badges in the UI.
+  TextColumn get workOrderId => text().nullable()();
+
+  /// `insert`, `update` or `delete`.
+  TextColumn get op => text()();
+
+  /// Changed columns as a JSON object (server column names).
+  TextColumn get fields => text()();
+
+  /// Server version the change was made against; null for inserts.
+  IntColumn get baseVersion => integer().nullable()();
+
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  /// `pending`, `conflict` or `rejected`.
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  TextColumn get lastError => text().nullable()();
+
+  /// Server copy of the row when the change conflicted (JSON).
+  TextColumn get serverRow => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
