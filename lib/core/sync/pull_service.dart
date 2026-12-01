@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 
 import '../database/app_database.dart';
+import 'outbox_writer.dart';
 import 'remote_change_source.dart';
 import 'sync_tables.dart';
 
@@ -114,10 +115,23 @@ class PullService {
     return count;
   }
 
-  Future<void> _apply(SyncTable table, List<JsonRow> rows) {
-    if (rows.isEmpty) return Future.value();
-    return _db.transaction(() async {
+  Future<void> _apply(SyncTable table, List<JsonRow> rows) async {
+    if (rows.isEmpty) return;
+    // Rows with local edits waiting to be pushed keep the local values;
+    // the push answer (or a later pull) brings them up to date.
+    final pending =
+        await (_db.selectOnly(_db.outbox)
+              ..addColumns([_db.outbox.rowId])
+              ..where(
+                _db.outbox.entityTable.equals(table.remoteName) &
+                    _db.outbox.status.equals(OutboxStatus.pending),
+              ))
+            .map((r) => r.read(_db.outbox.rowId)!)
+            .get();
+    final skip = pending.toSet();
+    await _db.transaction(() async {
       for (final row in rows) {
+        if (skip.contains(row['id'])) continue;
         await table.upsert(_db, row);
       }
     });

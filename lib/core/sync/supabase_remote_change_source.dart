@@ -45,9 +45,22 @@ class SupabaseRemoteChangeSource implements RemoteChangeSource {
     return {for (final r in rows) r['id'] as String};
   }
 
+  @override
+  Future<List<JsonRow>> push(List<JsonRow> changes) => _guard(() async {
+    final result = await _client.rpc<List<dynamic>>(
+      'push_changes',
+      params: {'changes': changes},
+    );
+    return result.cast<JsonRow>();
+  });
+
+  /// Requests that take longer than this are treated as "offline", so a
+  /// dead connection never leaves the sync spinner running for minutes.
+  static const timeout = Duration(seconds: 15);
+
   Future<List<JsonRow>> _guard(Future<List<JsonRow>> Function() call) async {
     try {
-      return await call();
+      return await call().timeout(timeout);
     } on PostgrestException catch (e) {
       throw UnknownFailure(e.message);
     } catch (e) {

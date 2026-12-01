@@ -20,4 +20,8 @@ abstract interface class RemoteChangeSource {
 
   /// Ids of every row of [table] the current user may still see.
   Future<Set<String>> fetchIds(String table);
+
+  /// Sends outbox entries to the `push_changes` RPC; one result per change,
+  /// in order (see `supabase/migrations/*_push_changes.sql`).
+  Future<List<JsonRow>> push(List<JsonRow> changes);
 }

@@ -21,3 +21,20 @@ final class InvalidCredentialsFailure extends Failure {
 final class UnknownFailure extends Failure {
   const UnknownFailure([super.message]);
 }
+
+/// A business rule was violated; [code] identifies which one.
+final class ValidationFailure extends Failure {
+  const ValidationFailure(this.code);
+
+  final ValidationCode code;
+
+  @override
+  String toString() => 'ValidationFailure(${code.name})';
+}
+
+enum ValidationCode {
+  invalidTransition,
+  checklistIncomplete,
+  workOrderClosed,
+  emptyNote,
+}

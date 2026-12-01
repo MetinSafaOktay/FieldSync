@@ -24,6 +24,14 @@ final class SyncTable {
   /// Foreign key to `work_orders`, for child tables.
   final String? workOrderColumn;
 
+  /// Removes a local row, e.g. after the server rejected its creation.
+  Future<void> deleteRow(AppDatabase db, String id) {
+    final t = table(db);
+    return (db.delete(
+      t,
+    )..where((row) => (row as SyncColumns).id.equals(id))).go();
+  }
+
   /// Inserts the row, or updates it unless the local copy is newer.
   Future<void> upsert(AppDatabase db, JsonRow row) {
     final t = table(db);
@@ -140,3 +148,15 @@ final childSyncTables = [
   workOrderNotesSync,
   attachmentsSync,
 ];
+
+/// Every synced table by its server name.
+final syncTablesByName = {
+  for (final t in [
+    customersSync,
+    workOrdersSync,
+    checklistItemsSync,
+    workOrderNotesSync,
+    attachmentsSync,
+  ])
+    t.remoteName: t,
+};
