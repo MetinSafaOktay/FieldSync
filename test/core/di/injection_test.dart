@@ -1,12 +1,15 @@
 import 'package:drift/native.dart';
 import 'package:fieldsync/core/database/app_database.dart';
 import 'package:fieldsync/core/di/injection.dart';
+import 'package:fieldsync/core/files/local_file_store.dart';
+import 'package:fieldsync/core/files/remote_file_store.dart';
 import 'package:fieldsync/core/network/connectivity_service.dart';
 import 'package:fieldsync/core/sync/outbox_writer.dart';
 import 'package:fieldsync/core/sync/pull_service.dart';
 import 'package:fieldsync/core/sync/push_service.dart';
 import 'package:fieldsync/core/sync/remote_change_source.dart';
 import 'package:fieldsync/core/sync/sync_engine.dart';
+import 'package:fieldsync/core/sync/upload_service.dart';
 import 'package:fieldsync/core/utils/clock.dart';
 import 'package:fieldsync/features/auth/domain/repositories/auth_repository.dart';
 import 'package:fieldsync/features/auth/presentation/cubit/auth_cubit.dart';
@@ -55,6 +58,9 @@ void main() {
       ..get<OutboxWriter>()
       ..get<PullService>()
       ..get<PushService>()
+      ..get<LocalFileStore>()
+      ..get<RemoteFileStore>()
+      ..get<UploadService>()
       ..get<SyncEngine>()
       ..get<AuthRepository>()
       ..get<AuthCubit>()

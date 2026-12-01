@@ -7,8 +7,10 @@ import 'package:fieldsync/core/sync/pull_service.dart';
 import 'package:fieldsync/core/sync/push_service.dart';
 import 'package:fieldsync/core/sync/sync_engine.dart';
 import 'package:fieldsync/core/sync/sync_tables.dart';
+import 'package:fieldsync/core/sync/upload_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_file_stores.dart';
 import '../../helpers/fake_remote_change_source.dart';
 
 void main() {
@@ -180,7 +182,12 @@ void main() {
   });
 
   test('sync pushes first, so the pull sees our own change', () async {
-    final engine = SyncEngine(db, push, PullService(db, server));
+    final engine = SyncEngine(
+      db,
+      UploadService(db, MemoryFileStore(), FakeRemoteFileStore()),
+      push,
+      PullService(db, server),
+    );
     await localStatus('en_route');
 
     final result = await engine.sync();
@@ -191,7 +198,12 @@ void main() {
   });
 
   test('outbox summary separates pending from needs-attention', () async {
-    final engine = SyncEngine(db, push, PullService(db, server));
+    final engine = SyncEngine(
+      db,
+      UploadService(db, MemoryFileStore(), FakeRemoteFileStore()),
+      push,
+      PullService(db, server),
+    );
     await localStatus('en_route');
     await checklistItemsSync.upsert(db, checklistJson('i1', workOrderId: 'w1'));
     await db

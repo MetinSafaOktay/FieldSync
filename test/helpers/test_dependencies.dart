@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fieldsync/core/di/injection.dart';
 import 'package:fieldsync/core/network/connectivity_service.dart';
@@ -87,6 +88,13 @@ class FakeWorkOrderRepository implements WorkOrderRepository {
   @override
   Future<void> addNote(String workOrderId, String body) async =>
       actions.add('note:$workOrderId:$body');
+
+  @override
+  Future<void> addAttachment(
+    String workOrderId,
+    AttachmentKind kind,
+    Uint8List bytes,
+  ) async => actions.add('attach:$workOrderId:${kind.name}');
 }
 
 class MockPullService extends Mock implements PullService {}

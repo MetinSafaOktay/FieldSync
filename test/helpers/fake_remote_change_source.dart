@@ -55,7 +55,9 @@ class FakeRemoteChangeSource implements RemoteChangeSource {
       final created = <String, Object?>{
         'id': id,
         ...fields,
-        'author_id': 'tech-1',
+        // Like sync_insert: the caller becomes author / creator.
+        if (table == 'work_order_notes') 'author_id': 'tech-1',
+        if (table == 'attachments') 'created_by': 'tech-1',
         'version': 1,
         'created_at': updatedAt,
         'updated_at': updatedAt,

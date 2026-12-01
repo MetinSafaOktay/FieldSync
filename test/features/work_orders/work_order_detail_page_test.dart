@@ -76,8 +76,12 @@ void main() {
     await tester.tap(find.byType(Checkbox).last);
     await tester.pump();
 
-    // The notes field sits below the fold of the test viewport.
-    await tester.ensureVisible(find.byType(TextField));
+    // The notes field sits below the fold and is built lazily.
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Replaced the fan');
     await tester.tap(find.byTooltip('Add note'));

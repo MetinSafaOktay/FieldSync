@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/native.dart';
 import 'package:fieldsync/core/database/app_database.dart';
 import 'package:fieldsync/core/error/failures.dart';
@@ -8,20 +10,24 @@ import 'package:fieldsync/features/work_orders/data/drift_work_order_repository.
 import 'package:fieldsync/features/work_orders/domain/entities/work_order_enums.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_file_stores.dart';
 import '../../helpers/fake_remote_change_source.dart';
 import '../../helpers/test_dependencies.dart';
 
 void main() {
   late AppDatabase db;
   late DriftWorkOrderRepository repository;
+  late MemoryFileStore files;
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
+    files = MemoryFileStore();
     repository = DriftWorkOrderRepository(
       db,
       OutboxWriter(db),
       FakeAuthRepository(const AppUser(id: 'tech-1', email: 't@f.test')),
       FixedClock(DateTime.utc(2026, 12, 1, 9)),
+      files,
     );
 
     await customersSync.upsert(db, customerJson('c1'));
@@ -129,6 +135,23 @@ void main() {
       for (final id in ['i1', 'i3']) {
         await repository.setChecklistItemDone(id, done: true);
       }
+      // Same rule as the server: no completion without a signature.
+      await expectLater(
+        repository.advanceStatus('early'),
+        throwsA(
+          isA<ValidationFailure>().having(
+            (f) => f.code,
+            'code',
+            ValidationCode.signatureRequired,
+          ),
+        ),
+      );
+
+      await repository.addAttachment(
+        'early',
+        AttachmentKind.signature,
+        Uint8List.fromList([1, 2, 3]),
+      );
       await repository.advanceStatus('early');
       expect((await row('early')).status, 'completed');
     });
@@ -191,6 +214,45 @@ void main() {
         throwsA(isA<ValidationFailure>()),
       );
       expect(await outbox(), isEmpty);
+    });
+  });
+
+  group('attachments', () {
+    test('a photo is stored on the device and queued, not uploaded', () async {
+      await repository.addAttachment(
+        'early',
+        AttachmentKind.photo,
+        Uint8List.fromList([9, 9, 9]),
+      );
+
+      final row = (await db.select(db.attachments).get()).single;
+      expect(row.uploaded, isFalse);
+      expect(row.mimeType, 'image/jpeg');
+      expect(row.storagePath, startsWith('early/'));
+      expect(row.storagePath, endsWith('.jpg'));
+      // Relative path: the app container may move between app updates.
+      expect(row.localPath, 'attachments/${row.storagePath}');
+      expect(files.files[row.localPath], [9, 9, 9]);
+
+      final entry = (await db.select(db.outbox).get()).single;
+      expect(entry.op, OutboxOp.insert);
+      expect(entry.fields, contains('"kind":"photo"'));
+
+      final detail = await repository.watchDetail('early').first;
+      expect(detail!.attachments.single.isPending, isTrue);
+      expect(detail.hasSignature, isFalse);
+    });
+
+    test('closed work orders take no attachments', () async {
+      await expectLater(
+        repository.addAttachment(
+          'done',
+          AttachmentKind.photo,
+          Uint8List.fromList([1]),
+        ),
+        throwsA(isA<ValidationFailure>()),
+      );
+      expect(files.files, isEmpty);
     });
   });
 }
