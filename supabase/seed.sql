@@ -95,3 +95,6 @@ insert into public.checklist_items (work_order_id, label, position) values
   ('b0000000-0000-0000-0000-000000000004', 'فحص مستوى الزيت والوقود', 0),
   ('b0000000-0000-0000-0000-000000000004', 'اختبار التشغيل تحت الحمل', 1),
   ('b0000000-0000-0000-0000-000000000004', 'تسجيل قراءات الجهد والتردد', 2);
+
+-- Generated work order numbers continue after the demo ones.
+select setval('public.work_order_number_seq', 1004);
