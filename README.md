@@ -60,11 +60,35 @@ changes, then pulls server changes.
    `base_version`, otherwise it answers `conflict` with the current row. Only one entry per
    row is sent per request; when it is applied, later entries for that row are rebased onto
    the new version.
-5. **Results**: `applied` rows replace the local copy; `conflict` and `rejected` entries are
-   kept for the user (resolution UI comes next) while the local row shows the server state.
+5. **Results**: `applied` rows replace the local copy; `conflict` answers go through the
+   field-level merge below; `rejected` entries are kept with the reason while the local row
+   shows the server state again.
 6. **Defence in depth**: row level security decides *which* rows a technician may write;
    trigger guards decide *what* may change (status transitions, ticking checklist items,
    own notes). They apply to every write path, not just the RPC.
+
+### Conflict resolution
+
+Every outbox entry also stores the values its columns had before the first edit, so a
+`conflict` answer can be merged column by column (three-way: base / mine / server):
+
+| Server value of a column I changed | Outcome |
+|---|---|
+| equals my value | nothing to send for it |
+| equals the base value (the office changed *other* columns) | keep mine, resend on the new version |
+| something else | real conflict, the technician decides |
+
+Columns belong to one side: technicians only send status, checklist ticks and notes, so office
+edits to title, schedule or assignment always merge silently. Timestamps such as `started_at`
+follow their column instead of conflicting on their own.
+
+Real conflicts appear on a review screen with both values side by side:
+
+* **Use server version** drops the local change (the device already shows the server state).
+* **Keep mine** re-applies the local values on top of the current server version. It is only
+  offered when the server would accept it, e.g. a cancelled job cannot be reopened.
+
+While a row has an unresolved conflict, later edits of that row wait instead of overtaking it.
 
 ### Read path: incremental pull
 
@@ -130,6 +154,6 @@ This applies the migrations and seeds three test accounts (password `fieldsync-d
 - [x] Authentication
 - [x] Local database and offline reads (incremental pull)
 - [x] Offline writes with outbox and push
-- [ ] Conflict resolution
+- [x] Conflict resolution (field-level merge, review screen)
 - [ ] Photos and signatures with upload queue
 - [ ] Background sync, CI, demo
