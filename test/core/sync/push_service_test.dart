@@ -38,7 +38,7 @@ void main() {
   Future<List<OutboxEntry>> outbox() => db.select(db.outbox).get();
 
   /// What the repository does: write locally, record in the outbox.
-  Future<void> localStatus(String status) async {
+  Future<void> localStatus(String status, {bool trackBase = false}) async {
     final row = await localWorkOrder();
     await db.transaction(() async {
       await (db.update(db.workOrders)..where((t) => t.id.equals('w1'))).write(
@@ -50,6 +50,7 @@ void main() {
         op: OutboxOp.update,
         fields: {'status': status},
         baseVersion: row.version,
+        baseFields: trackBase ? {'status': row.status} : null,
         workOrderId: 'w1',
       );
     });
@@ -211,5 +212,73 @@ void main() {
 
     expect(summary.pending, 1);
     expect(summary.needsAttention, 1);
+  });
+
+  group('field-level merge', () {
+    test('office edits to other columns merge without asking', () async {
+      await localStatus('en_route', trackBase: true);
+      // The office renamed the job meanwhile (version 3 -> 4).
+      server.put(
+        'work_orders',
+        workOrderJson('w1', customerId: 'c1', version: 4, title: 'Renamed'),
+      );
+
+      final result = await push.push();
+
+      expect(result.autoMerged, 1);
+      expect(result.applied, 1);
+      expect(result.conflicts, 0);
+      final onServer = server.row('work_orders', 'w1')!;
+      expect(onServer['status'], 'en_route');
+      expect(onServer['title'], 'Renamed');
+      expect(await outbox(), isEmpty);
+      final local = await localWorkOrder();
+      expect(local.title, 'Renamed');
+      expect(local.status, 'en_route');
+      expect(local.version, 5);
+    });
+
+    test('a change the server already has is dropped', () async {
+      await localStatus('en_route', trackBase: true);
+      server.put(
+        'work_orders',
+        workOrderJson('w1', customerId: 'c1', version: 4, status: 'en_route'),
+      );
+
+      final result = await push.push();
+
+      expect(result.autoMerged, 1);
+      expect(result.applied, 0);
+      expect(await outbox(), isEmpty);
+      expect(server.pushed, hasLength(1));
+    });
+
+    test(
+      'opposite changes wait for the technician and block the row',
+      () async {
+        await localStatus('en_route', trackBase: true);
+        server.put(
+          'work_orders',
+          workOrderJson(
+            'w1',
+            customerId: 'c1',
+            version: 4,
+            status: 'cancelled',
+          ),
+        );
+
+        final result = await push.push();
+        expect(result.conflicts, 1);
+
+        // A later edit of the same row must not overtake the conflict.
+        await localStatus('in_progress', trackBase: true);
+        final again = await push.push();
+
+        expect(again.applied, 0);
+        expect(server.pushed, hasLength(1));
+        final statuses = (await outbox()).map((e) => e.status).toSet();
+        expect(statuses, {OutboxStatus.conflict, OutboxStatus.pending});
+      },
+    );
   });
 }
