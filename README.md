@@ -34,26 +34,55 @@ lib/
     settings/     language, account
   l10n/arb/       translations (en, tr, ar)
 supabase/
-  migrations/     schema and row level security
+  migrations/     schema, row level security, write guards, push_changes
+  tests/          pgTAP database tests
   seed.sql        local development data
+drift_schemas/    snapshots of every local schema version (migration tests)
 ```
 
-## How sync works (so far)
+## How sync works
 
-The UI only ever reads the local Drift database. `PullService` keeps it up to date:
+The UI only ever reads the local Drift database and every action writes to it first,
+so the app behaves the same with or without a connection. One sync round pushes local
+changes, then pulls server changes.
+
+### Write path: outbox and `push_changes`
+
+1. **Local write + outbox in one transaction**: ticking a checklist item updates the row
+   and records `{table, row_id, op, changed fields, base_version}` in the `outbox` table.
+2. **Coalescing**: further edits of a row that was never sent are merged into its entry,
+   so two status steps taken offline reach the server as one change.
+3. **Idempotent RPC**: entries go to the `push_changes` Postgres function with a
+   device-generated `change_id`. Applied changes are logged, so a batch resent after a lost
+   response is answered from the log instead of being applied twice. Because of that, an
+   entry that was ever sent is never edited again; later edits get a new entry.
+4. **Optimistic concurrency**: the server applies a change only if the row is still at
+   `base_version`, otherwise it answers `conflict` with the current row. Only one entry per
+   row is sent per request; when it is applied, later entries for that row are rebased onto
+   the new version.
+5. **Results**: `applied` rows replace the local copy; `conflict` and `rejected` entries are
+   kept for the user (resolution UI comes next) while the local row shows the server state.
+6. **Defence in depth**: row level security decides *which* rows a technician may write;
+   trigger guards decide *what* may change (status transitions, ticking checklist items,
+   own notes). They apply to every write path, not just the RPC.
+
+### Read path: incremental pull
 
 1. **Incremental pull**: for each table, rows with `updated_at >= cursor - 5s` are fetched page by page.
    The small overlap catches transactions that committed out of timestamp order.
 2. **Version guard**: a row is written only if its `version` is not older than the local copy,
-   so replays and out-of-order pages are harmless.
+   and never while it has unsent local changes.
 3. **Backfill**: when a work order is newly assigned to the technician, its customer and child rows
    may not have changed in ages and would sit behind the cursor; they are fetched explicitly.
 4. **Prune**: a work order reassigned to someone else simply disappears behind row level security
    and never shows up as a change; local rows the server no longer exposes are removed.
 5. **Tombstones**: deletions arrive as `deleted_at` and are filtered out by queries.
 
-Sync runs after sign-in, when the app returns to the foreground, on pull-to-refresh and from the
-sync button. Signing out wipes the local database.
+### When it runs
+
+After sign-in, when the network comes back, two seconds after the last local edit, when the
+app returns to the foreground, on pull-to-refresh and from the sync button. Without a network
+interface it reports "offline" immediately; unreachable servers time out after 15 seconds.
 
 ## Getting started
 
@@ -62,7 +91,8 @@ Requirements: Flutter 3.41+, Docker (or OrbStack), Supabase CLI.
 ```bash
 flutter pub get
 dart run build_runner build -d
-flutter test
+flutter test          # Dart unit, widget and Drift migration tests
+supabase test db      # pgTAP tests for row level security and push_changes
 ```
 
 Run the app against the local backend:
@@ -99,7 +129,7 @@ This applies the migrations and seeds three test accounts (password `fieldsync-d
 - [x] Database schema, row level security, seed data
 - [x] Authentication
 - [x] Local database and offline reads (incremental pull)
-- [ ] Offline writes with outbox and push
+- [x] Offline writes with outbox and push
 - [ ] Conflict resolution
 - [ ] Photos and signatures with upload queue
 - [ ] Background sync, CI, demo
