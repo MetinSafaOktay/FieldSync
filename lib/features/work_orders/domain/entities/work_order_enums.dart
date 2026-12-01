@@ -22,6 +22,14 @@ enum WorkOrderStatus {
     completed || cancelled => null,
   };
 
+  /// Whether a technician may move a work order from [from] to [to] in one
+  /// step, exactly like the server's `is_valid_technician_transition`.
+  static bool canTechnicianMove(WorkOrderStatus from, WorkOrderStatus to) =>
+      from == to ||
+      (from == assigned && (to == enRoute || to == inProgress)) ||
+      (from == enRoute && to == inProgress) ||
+      (from == inProgress && to == completed);
+
   static WorkOrderStatus fromWire(String value) =>
       values.firstWhere((s) => s.wire == value);
 }
