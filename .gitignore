@@ -58,3 +58,7 @@ supabase/.temp
 *.freezed.dart
 *.config.dart
 lib/l10n/generated/
+
+# Local env files (copy env/example.json)
+env/*.json
+!env/example.json
