@@ -34,6 +34,7 @@ class OutboxWriter {
     required String op,
     required Map<String, Object?> fields,
     int? baseVersion,
+    Map<String, Object?>? baseFields,
     String? workOrderId,
   }) async {
     // An entry that was never sent can absorb later edits. One that was sent
@@ -62,10 +63,17 @@ class OutboxWriter {
         ...(jsonDecode(open.fields) as Map<String, Object?>),
         ...fields,
       };
+      // Keep the value each column had before the FIRST edit.
+      final base = {
+        ...?baseFields,
+        if (open.baseFields != null)
+          ...(jsonDecode(open.baseFields!) as Map<String, Object?>),
+      };
       await (_db.update(_db.outbox)..where((o) => o.id.equals(open.id))).write(
         OutboxCompanion(
           op: Value(open.op == OutboxOp.insert ? OutboxOp.insert : op),
           fields: Value(jsonEncode(merged)),
+          baseFields: Value(base.isEmpty ? null : jsonEncode(base)),
         ),
       );
       return;
@@ -82,6 +90,9 @@ class OutboxWriter {
             op: op,
             fields: jsonEncode(fields),
             baseVersion: Value(baseVersion),
+            baseFields: Value(
+              baseFields == null ? null : jsonEncode(baseFields),
+            ),
             createdAt: DateTime.now().toUtc(),
           ),
         );

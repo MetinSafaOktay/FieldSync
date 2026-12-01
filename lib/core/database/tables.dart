@@ -110,6 +110,10 @@ class Outbox extends Table {
   /// Server copy of the row when the change conflicted (JSON).
   TextColumn get serverRow => text().nullable()();
 
+  /// Values of the changed columns before the user's first edit (JSON).
+  /// With [fields] and the server row this allows a three-way merge.
+  TextColumn get baseFields => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
