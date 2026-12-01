@@ -1,5 +1,7 @@
 # FieldSync
 
+[![CI](https://github.com/MetinSafaOktay/FieldSync/actions/workflows/ci.yml/badge.svg)](https://github.com/MetinSafaOktay/FieldSync/actions/workflows/ci.yml)
+
 Offline-first field service app for technicians, built with **Flutter** and **Supabase**.
 
 Technicians receive work orders, fill in checklists, take photos and collect customer
@@ -7,7 +9,9 @@ signatures with no connection at all. Everything is written to a local database 
 and synchronised with the server when connectivity returns, including conflict resolution
 when the same work order was changed in the office in the meantime.
 
-> Status: work in progress. See the roadmap below.
+<p align="center">
+  <img src="docs/demo.gif" alt="Signing in, starting a work order and ticking checklist items; changes sync in the background" width="300">
+</p>
 
 ## Highlights
 
@@ -18,6 +22,54 @@ when the same work order was changed in the office in the meantime.
 - **Localization**: English, Turkish and Arabic, with full right-to-left layout support
 - **Supabase**: Postgres with row level security, Auth and Storage; all schema changes as migrations
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph device["Device"]
+    direction TB
+    ui["Presentation<br/>pages · Cubits / Blocs"]
+    repo["Repositories<br/>(domain interfaces)"]
+    subgraph drift["Drift (SQLite)"]
+      direction LR
+      tables[("work orders · checklist<br/>notes · attachments")]
+      outbox[("outbox")]
+    end
+    files[("photo & signature files")]
+    engine["SyncEngine<br/>upload → push → pull"]
+    triggers["Triggers<br/>connectivity · app resume · debounce"]
+    bg["Background worker<br/>WorkManager / BGTaskScheduler"]
+
+    ui -- "watch()" --> repo
+    repo -- "streams" --> tables
+    repo -- "write + outbox entry<br/>(one transaction)" --> outbox
+    repo --> files
+    triggers --> engine
+    bg --> engine
+    engine --> outbox
+    engine --> tables
+  end
+
+  subgraph supabase["Supabase"]
+    direction TB
+    rpc["push_changes RPC<br/>idempotent · optimistic version"]
+    pg[("Postgres<br/>RLS + write guards")]
+    storage[("Storage<br/>attachments bucket")]
+    auth["Auth"]
+    rpc --> pg
+  end
+
+  engine -- "1 · upload files" --> storage
+  engine -- "2 · push outbox" --> rpc
+  engine -- "3 · pull updated_at > cursor" --> pg
+  ui -. "sign in" .-> auth
+```
+
+The UI never talks to the network. Pages render streams from the local database, user
+actions go through repositories that write the row and its outbox entry in one
+transaction, and the sync engine moves data between the device and Supabase whenever one
+of its triggers fires, also while the app is in the background.
+
 ## Project structure
 
 ```
@@ -25,16 +77,18 @@ lib/
   app/            app widget, routes and auth redirects
   core/
     database/     Drift tables (local mirror of the server schema)
-    sync/         pull engine and the Supabase change source
+    sync/         sync engine: outbox, push, pull, conflict resolver, uploads
+    files/        local file store and Supabase Storage
+    background/   periodic background sync (WorkManager / BGTaskScheduler)
     di/ error/ l10n/ theme/ config/ utils/
   features/
     auth/         sign in / sign out
-    work_orders/  list (filters, search) and detail
-    sync/         sync status and triggers
+    work_orders/  list (filters, search), detail, photos and signatures
+    sync/         sync status, triggers and the conflict review screen
     settings/     language, account
   l10n/arb/       translations (en, tr, ar)
 supabase/
-  migrations/     schema, row level security, write guards, push_changes
+  migrations/     schema, row level security, write guards, push_changes, storage
   tests/          pgTAP database tests
   seed.sql        local development data
 drift_schemas/    snapshots of every local schema version (migration tests)
@@ -108,6 +162,12 @@ After sign-in, when the network comes back, two seconds after the last local edi
 app returns to the foreground, on pull-to-refresh and from the sync button. Without a network
 interface it reports "offline" immediately; unreachable servers time out after 15 seconds.
 
+While the app is closed, a periodic background task (WorkManager on Android,
+BGTaskScheduler on iOS) runs the same sync round in its own isolate, so edits made just
+before the app was put away still reach the office. The task needs a network connection,
+runs at most every 15 minutes (iOS decides the exact time) and is cancelled on sign-out.
+Both isolates open the same database file through Drift's shared isolate support.
+
 ## Getting started
 
 Requirements: Flutter 3.41+, Docker (or OrbStack), Supabase CLI.
@@ -156,4 +216,4 @@ This applies the migrations and seeds three test accounts (password `fieldsync-d
 - [x] Offline writes with outbox and push
 - [x] Conflict resolution (field-level merge, review screen)
 - [x] Photos and signatures with upload queue
-- [ ] Background sync, CI, demo
+- [x] Background sync, CI, demo
