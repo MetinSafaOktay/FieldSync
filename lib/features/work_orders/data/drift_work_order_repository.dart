@@ -51,7 +51,7 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       ..groupBy([wo.id]);
   }
 
-  WorkOrder _map(TypedResult r, {bool pending = false}) {
+  WorkOrder _map(TypedResult r, {bool pending = false, bool issue = false}) {
     final w = r.readTable(_db.workOrders);
     final c = r.readTable(_db.customers);
     return WorkOrder(
@@ -73,13 +73,14 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       checklistDone: r.read(_doneCount) ?? 0,
       checklistTotal: r.read(_totalCount) ?? 0,
       hasPendingChanges: pending,
+      hasSyncIssue: issue,
     );
   }
 
-  /// Outbox entries not yet accepted by the server.
-  Stream<List<OutboxEntry>> _watchPending({String? workOrderId}) {
-    final q = _db.select(_db.outbox)
-      ..where((o) => o.status.equals(OutboxStatus.pending));
+  /// Outbox entries: pending ones are on their way, the others (conflict,
+  /// rejected) wait for the technician.
+  Stream<List<OutboxEntry>> _watchOutbox({String? workOrderId}) {
+    final q = _db.select(_db.outbox);
     if (workOrderId != null) {
       q.where((o) => o.workOrderId.equals(workOrderId));
     }
@@ -96,14 +97,25 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
         OrderingTerm.asc(wo.scheduledStart),
         OrderingTerm.asc(wo.number),
       ]);
-    return Rx.combineLatest2(query.watch(), _watchPending(), (
+    return Rx.combineLatest2(query.watch(), _watchOutbox(), (
       List<TypedResult> rows,
-      List<OutboxEntry> pending,
+      List<OutboxEntry> outbox,
     ) {
-      final dirty = {for (final p in pending) p.workOrderId};
+      final dirty = {
+        for (final e in outbox)
+          if (e.status == OutboxStatus.pending) e.workOrderId,
+      };
+      final issues = {
+        for (final e in outbox)
+          if (e.status != OutboxStatus.pending) e.workOrderId,
+      };
       return [
         for (final r in rows)
-          _map(r, pending: dirty.contains(r.readTable(wo).id)),
+          _map(
+            r,
+            pending: dirty.contains(r.readTable(wo).id),
+            issue: issues.contains(r.readTable(wo).id),
+          ),
       ];
     });
   }
@@ -131,17 +143,22 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       header,
       checklist,
       notes,
-      _watchPending(workOrderId: id),
+      _watchOutbox(workOrderId: id),
       (
         TypedResult? h,
         List<ChecklistItemRow> items,
         List<WorkOrderNoteRow> noteRows,
-        List<OutboxEntry> pending,
+        List<OutboxEntry> outbox,
       ) {
         if (h == null) return null;
+        final pending = outbox.where((e) => e.status == OutboxStatus.pending);
         final dirtyRows = {for (final p in pending) p.rowId};
         return WorkOrderDetail(
-          workOrder: _map(h, pending: pending.isNotEmpty),
+          workOrder: _map(
+            h,
+            pending: pending.isNotEmpty,
+            issue: outbox.any((e) => e.status != OutboxStatus.pending),
+          ),
           checklist: [
             for (final r in items)
               ChecklistItem(
@@ -216,6 +233,13 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       op: OutboxOp.update,
       fields: fields,
       baseVersion: row.version,
+      baseFields: {
+        'status': row.status,
+        if (fields.containsKey('started_at'))
+          'started_at': row.startedAt?.toIso8601String(),
+        if (fields.containsKey('completed_at'))
+          'completed_at': row.completedAt?.toIso8601String(),
+      },
       workOrderId: workOrderId,
     );
   });
@@ -246,6 +270,10 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
           op: OutboxOp.update,
           fields: {'is_done': done, 'done_at': doneAt?.toIso8601String()},
           baseVersion: item.version,
+          baseFields: {
+            'is_done': item.isDone,
+            'done_at': item.doneAt?.toIso8601String(),
+          },
           workOrderId: item.workOrderId,
         );
       });

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
+import '../features/sync/presentation/pages/sync_issues_page.dart';
 import '../features/work_orders/presentation/pages/work_order_detail_page.dart';
 import '../features/work_orders/presentation/pages/work_orders_page.dart';
 
@@ -13,6 +14,7 @@ abstract final class Routes {
   static const login = '/login';
   static const workOrders = '/';
   static const settings = '/settings';
+  static const syncIssues = '/sync-issues';
   static String workOrder(String id) => '/work-orders/$id';
 }
 
@@ -40,6 +42,7 @@ GoRouter createRouter(AuthCubit auth) => GoRouter(
       ],
     ),
     GoRoute(path: Routes.settings, builder: (_, _) => const SettingsPage()),
+    GoRoute(path: Routes.syncIssues, builder: (_, _) => const SyncIssuesPage()),
   ],
 );
 

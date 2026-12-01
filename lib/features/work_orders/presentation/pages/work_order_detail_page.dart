@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/l10n/bidi.dart';
@@ -146,6 +148,28 @@ class _DetailBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
       children: [
+        if (w.hasSyncIssue) ...[
+          Card(
+            margin: EdgeInsets.zero,
+            color: theme.colorScheme.errorContainer,
+            child: ListTile(
+              leading: Icon(
+                Icons.sync_problem,
+                color: theme.colorScheme.onErrorContainer,
+              ),
+              title: Text(
+                l10n.workOrderHasIssue,
+                style: TextStyle(color: theme.colorScheme.onErrorContainer),
+              ),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: theme.colorScheme.onErrorContainer,
+              ),
+              onTap: () => context.push(Routes.syncIssues),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Wrap(
           spacing: 8,
           runSpacing: 8,

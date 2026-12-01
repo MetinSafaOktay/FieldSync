@@ -59,7 +59,15 @@ class WorkOrderTile extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          if (w.hasPendingChanges) ...[
+                          if (w.hasSyncIssue) ...[
+                            Icon(
+                              Icons.sync_problem,
+                              size: 18,
+                              color: theme.colorScheme.error,
+                              semanticLabel: l10n.syncIssuesTitle,
+                            ),
+                            const SizedBox(width: 8),
+                          ] else if (w.hasPendingChanges) ...[
                             const PendingSyncIcon(),
                             const SizedBox(width: 8),
                           ],

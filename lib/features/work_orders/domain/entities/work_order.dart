@@ -34,6 +34,9 @@ abstract class WorkOrder with _$WorkOrder {
     /// Local changes to this work order (or its checklist/notes) that have
     /// not reached the server yet.
     @Default(false) bool hasPendingChanges,
+
+    /// A change to this work order was not accepted and needs a decision.
+    @Default(false) bool hasSyncIssue,
   }) = _WorkOrder;
 
   const WorkOrder._();

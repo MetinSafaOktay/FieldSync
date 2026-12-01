@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/l10n/date_formatting.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../cubit/sync_cubit.dart';
@@ -59,7 +61,11 @@ class SyncIndicator extends StatelessWidget {
             label: Text('$badge'),
             child: icon,
           ),
-          onPressed: state.status == SyncStatus.syncing
+          // With unresolved issues the badge leads to them; syncing again
+          // would not change anything until the technician decides.
+          onPressed: state.needsAttention > 0
+              ? () => context.push(Routes.syncIssues)
+              : state.status == SyncStatus.syncing
               ? null
               : () => context.read<SyncCubit>().syncNow(),
         );
