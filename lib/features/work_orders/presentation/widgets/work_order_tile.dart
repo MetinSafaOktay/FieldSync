@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/l10n/bidi.dart';
 import '../../../../core/l10n/date_formatting.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../sync/presentation/widgets/pending_sync_icon.dart';
 import '../../domain/entities/work_order.dart';
 import 'status_chip.dart';
 import 'work_order_labels.dart';
@@ -58,6 +59,10 @@ class WorkOrderTile extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
+                          if (w.hasPendingChanges) ...[
+                            const PendingSyncIcon(),
+                            const SizedBox(width: 8),
+                          ],
                           StatusChip(w.status),
                         ],
                       ),

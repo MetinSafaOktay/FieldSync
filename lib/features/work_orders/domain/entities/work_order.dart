@@ -30,7 +30,15 @@ abstract class WorkOrder with _$WorkOrder {
     DateTime? scheduledEnd,
     @Default(0) int checklistDone,
     @Default(0) int checklistTotal,
+
+    /// Local changes to this work order (or its checklist/notes) that have
+    /// not reached the server yet.
+    @Default(false) bool hasPendingChanges,
   }) = _WorkOrder;
+
+  const WorkOrder._();
+
+  bool get isChecklistComplete => checklistDone == checklistTotal;
 }
 
 @freezed
@@ -40,7 +48,19 @@ abstract class ChecklistItem with _$ChecklistItem {
     required String label,
     required bool isDone,
     required int position,
+    @Default(false) bool isPending,
   }) = _ChecklistItem;
+}
+
+@freezed
+abstract class WorkOrderNote with _$WorkOrderNote {
+  const factory WorkOrderNote({
+    required String id,
+    required String body,
+    required DateTime createdAt,
+    required bool isMine,
+    @Default(false) bool isPending,
+  }) = _WorkOrderNote;
 }
 
 /// A work order with everything the detail screen needs.
@@ -49,5 +69,6 @@ abstract class WorkOrderDetail with _$WorkOrderDetail {
   const factory WorkOrderDetail({
     required WorkOrder workOrder,
     required List<ChecklistItem> checklist,
+    @Default([]) List<WorkOrderNote> notes,
   }) = _WorkOrderDetail;
 }

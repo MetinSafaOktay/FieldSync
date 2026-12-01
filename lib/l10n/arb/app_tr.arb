@@ -48,5 +48,20 @@
   "accountSection": "Hesap",
   "signOut": "Çıkış yap",
   "signOutConfirm": "Bu cihazdaki yerel veriler silinecek. Tekrar giriş yaptığınızda yeniden indirilebilir.",
-  "cancel": "Vazgeç"
+  "cancel": "Vazgeç",
+  "actionStartTravel": "Yola çık",
+  "actionStartWork": "İşe başla",
+  "actionComplete": "İşi tamamla",
+  "completeNeedsChecklist": "İşi tamamlamak için kontrol listesindeki tüm maddeleri işaretleyin.",
+  "workOrderClosed": "Bu iş emri kapatılmış.",
+  "notesSection": "Notlar",
+  "noNotes": "Henüz not yok.",
+  "addNoteHint": "Not ekleyin…",
+  "addNote": "Not ekle",
+  "noteEmpty": "Önce bir şey yazın.",
+  "you": "Siz",
+  "dispatcher": "Ofis",
+  "pendingSync": "Senkronizasyon bekliyor",
+  "changesNeedAttention": "{count, plural, other{{count} değişiklik kabul edilmedi}}",
+  "signOutUnsentWarning": "{count, plural, other{{count} değişiklik henüz gönderilmedi ve kaybolacak.}}"
 }

@@ -1,17 +1,34 @@
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/error/failures.dart';
+import '../../../core/sync/outbox_writer.dart';
+import '../../../core/utils/clock.dart';
+import '../../auth/domain/repositories/auth_repository.dart';
 import '../domain/entities/work_order.dart';
 import '../domain/entities/work_order_enums.dart';
 import '../domain/repositories/work_order_repository.dart';
 
 @LazySingleton(as: WorkOrderRepository)
 class DriftWorkOrderRepository implements WorkOrderRepository {
-  DriftWorkOrderRepository(this._db);
+  DriftWorkOrderRepository(
+    this._db,
+    this._outbox,
+    this._auth,
+    this._clock, [
+    @ignoreParam Uuid? uuid,
+  ]) : _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
+  final OutboxWriter _outbox;
+  final AuthRepository _auth;
+  final Clock _clock;
+  final Uuid _uuid;
+
+  // ---------------------------------------------------------------- reads
 
   late final _doneCount = _db.checklistItems.id.count(
     filter: _db.checklistItems.isDone.equals(true),
@@ -34,7 +51,7 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       ..groupBy([wo.id]);
   }
 
-  WorkOrder _map(TypedResult r) {
+  WorkOrder _map(TypedResult r, {bool pending = false}) {
     final w = r.readTable(_db.workOrders);
     final c = r.readTable(_db.customers);
     return WorkOrder(
@@ -55,7 +72,18 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
       ),
       checklistDone: r.read(_doneCount) ?? 0,
       checklistTotal: r.read(_totalCount) ?? 0,
+      hasPendingChanges: pending,
     );
+  }
+
+  /// Outbox entries not yet accepted by the server.
+  Stream<List<OutboxEntry>> _watchPending({String? workOrderId}) {
+    final q = _db.select(_db.outbox)
+      ..where((o) => o.status.equals(OutboxStatus.pending));
+    if (workOrderId != null) {
+      q.where((o) => o.workOrderId.equals(workOrderId));
+    }
+    return q.watch();
   }
 
   @override
@@ -68,37 +96,190 @@ class DriftWorkOrderRepository implements WorkOrderRepository {
         OrderingTerm.asc(wo.scheduledStart),
         OrderingTerm.asc(wo.number),
       ]);
-    return query.watch().map((rows) => rows.map(_map).toList());
+    return Rx.combineLatest2(query.watch(), _watchPending(), (
+      List<TypedResult> rows,
+      List<OutboxEntry> pending,
+    ) {
+      final dirty = {for (final p in pending) p.workOrderId};
+      return [
+        for (final r in rows)
+          _map(r, pending: dirty.contains(r.readTable(wo).id)),
+      ];
+    });
   }
 
   @override
   Stream<WorkOrderDetail?> watchDetail(String id) {
     final header = (_baseQuery()..where(_db.workOrders.id.equals(id)))
-        .watchSingleOrNull()
-        .map((r) => r == null ? null : _map(r));
+        .watchSingleOrNull();
 
     final checklist =
         (_db.select(_db.checklistItems)
               ..where((t) => t.workOrderId.equals(id) & t.deletedAt.isNull())
               ..orderBy([(t) => OrderingTerm.asc(t.position)]))
-            .watch()
-            .map(
-              (rows) => [
-                for (final r in rows)
-                  ChecklistItem(
-                    id: r.id,
-                    label: r.label,
-                    isDone: r.isDone,
-                    position: r.position,
-                  ),
-              ],
-            );
+            .watch();
 
-    return Rx.combineLatest2(
+    final notes =
+        (_db.select(_db.workOrderNotes)
+              ..where((t) => t.workOrderId.equals(id) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .watch();
+
+    final me = _auth.currentUser?.id;
+
+    return Rx.combineLatest4(
       header,
       checklist,
-      (WorkOrder? w, List<ChecklistItem> items) =>
-          w == null ? null : WorkOrderDetail(workOrder: w, checklist: items),
+      notes,
+      _watchPending(workOrderId: id),
+      (
+        TypedResult? h,
+        List<ChecklistItemRow> items,
+        List<WorkOrderNoteRow> noteRows,
+        List<OutboxEntry> pending,
+      ) {
+        if (h == null) return null;
+        final dirtyRows = {for (final p in pending) p.rowId};
+        return WorkOrderDetail(
+          workOrder: _map(h, pending: pending.isNotEmpty),
+          checklist: [
+            for (final r in items)
+              ChecklistItem(
+                id: r.id,
+                label: r.label,
+                isDone: r.isDone,
+                position: r.position,
+                isPending: dirtyRows.contains(r.id),
+              ),
+          ],
+          notes: [
+            for (final n in noteRows)
+              WorkOrderNote(
+                id: n.id,
+                body: n.body,
+                createdAt: n.createdAt,
+                isMine: n.authorId == me,
+                isPending: dirtyRows.contains(n.id),
+              ),
+          ],
+        );
+      },
     );
+  }
+
+  // --------------------------------------------------------------- writes
+
+  DateTime _now() => _clock.now().toUtc();
+
+  @override
+  Future<void> advanceStatus(String workOrderId) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.workOrders,
+    )..where((t) => t.id.equals(workOrderId))).getSingle();
+    final current = WorkOrderStatus.fromWire(row.status);
+    final next = current.next;
+    if (next == null) {
+      throw const ValidationFailure(ValidationCode.invalidTransition);
+    }
+
+    if (next == WorkOrderStatus.completed) {
+      final open =
+          await (_db.select(_db.checklistItems)..where(
+                (t) =>
+                    t.workOrderId.equals(workOrderId) &
+                    t.deletedAt.isNull() &
+                    t.isDone.equals(false),
+              ))
+              .get();
+      if (open.isNotEmpty) {
+        throw const ValidationFailure(ValidationCode.checklistIncomplete);
+      }
+    }
+
+    final now = _now();
+    final fields = <String, Object?>{'status': next.wire};
+    var companion = WorkOrdersCompanion(status: Value(next.wire));
+    if (next == WorkOrderStatus.inProgress) {
+      fields['started_at'] = now.toIso8601String();
+      companion = companion.copyWith(startedAt: Value(now));
+    } else if (next == WorkOrderStatus.completed) {
+      fields['completed_at'] = now.toIso8601String();
+      companion = companion.copyWith(completedAt: Value(now));
+    }
+
+    await (_db.update(
+      _db.workOrders,
+    )..where((t) => t.id.equals(workOrderId))).write(companion);
+    await _outbox.record(
+      table: 'work_orders',
+      rowId: workOrderId,
+      op: OutboxOp.update,
+      fields: fields,
+      baseVersion: row.version,
+      workOrderId: workOrderId,
+    );
+  });
+
+  @override
+  Future<void> setChecklistItemDone(String itemId, {required bool done}) =>
+      _db.transaction(() async {
+        final item = await (_db.select(
+          _db.checklistItems,
+        )..where((t) => t.id.equals(itemId))).getSingle();
+        final wo = await (_db.select(
+          _db.workOrders,
+        )..where((t) => t.id.equals(item.workOrderId))).getSingle();
+        if (WorkOrderStatus.fromWire(wo.status).isClosed) {
+          throw const ValidationFailure(ValidationCode.workOrderClosed);
+        }
+        if (item.isDone == done) return;
+
+        final doneAt = done ? _now() : null;
+        await (_db.update(
+          _db.checklistItems,
+        )..where((t) => t.id.equals(itemId))).write(
+          ChecklistItemsCompanion(isDone: Value(done), doneAt: Value(doneAt)),
+        );
+        await _outbox.record(
+          table: 'checklist_items',
+          rowId: itemId,
+          op: OutboxOp.update,
+          fields: {'is_done': done, 'done_at': doneAt?.toIso8601String()},
+          baseVersion: item.version,
+          workOrderId: item.workOrderId,
+        );
+      });
+
+  @override
+  Future<void> addNote(String workOrderId, String body) {
+    final text = body.trim();
+    if (text.isEmpty) {
+      return Future.error(const ValidationFailure(ValidationCode.emptyNote));
+    }
+    return _db.transaction(() async {
+      final id = _uuid.v4();
+      final now = _now();
+      await _db
+          .into(_db.workOrderNotes)
+          .insert(
+            WorkOrderNotesCompanion.insert(
+              id: id,
+              // Local placeholder; the server assigns the real version.
+              version: 0,
+              updatedAt: now,
+              workOrderId: workOrderId,
+              authorId: _auth.currentUser?.id ?? '',
+              body: text,
+              createdAt: now,
+            ),
+          );
+      await _outbox.record(
+        table: 'work_order_notes',
+        rowId: id,
+        op: OutboxOp.insert,
+        fields: {'work_order_id': workOrderId, 'body': text},
+        workOrderId: workOrderId,
+      );
+    });
   }
 }

@@ -52,7 +52,7 @@ class _LoginViewState extends State<_LoginView> {
     return switch (failure) {
       InvalidCredentialsFailure() => l10n.loginInvalidCredentials,
       NetworkFailure() => l10n.loginNetworkError,
-      UnknownFailure() => l10n.genericError,
+      UnknownFailure() || ValidationFailure() => l10n.genericError,
     };
   }
 

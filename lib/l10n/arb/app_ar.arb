@@ -48,5 +48,20 @@
   "accountSection": "الحساب",
   "signOut": "تسجيل الخروج",
   "signOutConfirm": "ستتم إزالة البيانات المحلية على هذا الجهاز. يمكنك تنزيلها مرة أخرى بعد تسجيل الدخول.",
-  "cancel": "إلغاء"
+  "cancel": "إلغاء",
+  "actionStartTravel": "بدء التوجه",
+  "actionStartWork": "بدء العمل",
+  "actionComplete": "إكمال أمر العمل",
+  "completeNeedsChecklist": "حدد جميع عناصر قائمة التحقق لإكمال أمر العمل.",
+  "workOrderClosed": "أمر العمل هذا مغلق.",
+  "notesSection": "الملاحظات",
+  "noNotes": "لا توجد ملاحظات بعد.",
+  "addNoteHint": "أضف ملاحظة…",
+  "addNote": "إضافة ملاحظة",
+  "noteEmpty": "اكتب شيئًا أولاً.",
+  "you": "أنت",
+  "dispatcher": "المكتب",
+  "pendingSync": "بانتظار المزامنة",
+  "changesNeedAttention": "{count, plural, =1{لم يتم قبول تغيير واحد} =2{لم يتم قبول تغييرين} few{لم يتم قبول {count} تغييرات} many{لم يتم قبول {count} تغييرًا} other{لم يتم قبول {count} تغيير}}",
+  "signOutUnsentWarning": "{count, plural, =1{لم يتم إرسال تغيير واحد بعد وسيُفقد.} =2{لم يتم إرسال تغييرين بعد وسيُفقدان.} few{لم يتم إرسال {count} تغييرات بعد وستُفقد.} many{لم يتم إرسال {count} تغييرًا بعد وستُفقد.} other{لم يتم إرسال {count} تغيير بعد وستُفقد.}}"
 }

@@ -13,6 +13,15 @@ enum WorkOrderStatus {
 
   bool get isClosed => this == completed || this == cancelled;
 
+  /// The next step a technician can take, mirroring the server's
+  /// `is_valid_technician_transition`. Null when nothing is left to do.
+  WorkOrderStatus? get next => switch (this) {
+    assigned => enRoute,
+    enRoute => inProgress,
+    inProgress => completed,
+    completed || cancelled => null,
+  };
+
   static WorkOrderStatus fromWire(String value) =>
       values.firstWhere((s) => s.wire == value);
 }

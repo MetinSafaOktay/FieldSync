@@ -131,5 +131,47 @@
   "signOutConfirm": "Local data on this device will be removed. You can download it again after signing in.",
   "@signOutConfirm": {},
   "cancel": "Cancel",
-  "@cancel": {}
+  "@cancel": {},
+  "actionStartTravel": "Start travel",
+  "@actionStartTravel": {},
+  "actionStartWork": "Start work",
+  "@actionStartWork": {},
+  "actionComplete": "Complete work order",
+  "@actionComplete": {},
+  "completeNeedsChecklist": "Tick every checklist item to complete the work order.",
+  "@completeNeedsChecklist": {},
+  "workOrderClosed": "This work order is closed.",
+  "@workOrderClosed": {},
+  "notesSection": "Notes",
+  "@notesSection": {},
+  "noNotes": "No notes yet.",
+  "@noNotes": {},
+  "addNoteHint": "Add a note…",
+  "@addNoteHint": {},
+  "addNote": "Add note",
+  "@addNote": {},
+  "noteEmpty": "Write something first.",
+  "@noteEmpty": {},
+  "you": "You",
+  "@you": {},
+  "dispatcher": "Office",
+  "@dispatcher": {},
+  "pendingSync": "Waiting to sync",
+  "@pendingSync": {},
+  "changesNeedAttention": "{count, plural, =1{1 change was not accepted} other{{count} changes were not accepted}}",
+  "@changesNeedAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutUnsentWarning": "{count, plural, =1{1 change has not been sent yet and will be lost.} other{{count} changes have not been sent yet and will be lost.}}",
+  "@signOutUnsentWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

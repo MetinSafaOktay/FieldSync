@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/l10n/bidi.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../sync/presentation/cubit/sync_cubit.dart';
 import '../cubit/locale_cubit.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -60,11 +61,16 @@ class _AccountSection extends StatelessWidget {
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final l10n = context.l10n;
+    final unsent = context.read<SyncCubit>().state.pending;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.signOut),
-        content: Text(l10n.signOutConfirm),
+        content: Text(
+          unsent > 0
+              ? '${l10n.signOutUnsentWarning(unsent)}\n\n${l10n.signOutConfirm}'
+              : l10n.signOutConfirm,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
