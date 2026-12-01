@@ -1,7 +1,6 @@
 import 'package:fieldsync/app/app.dart';
 import 'package:fieldsync/core/di/injection.dart';
 import 'package:fieldsync/core/l10n/bidi.dart';
-import 'package:fieldsync/core/sync/pull_service.dart';
 import 'package:fieldsync/features/settings/presentation/cubit/locale_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,18 +16,18 @@ void main() {
   ) async {
     final deps = await setUpTestDependencies();
     // Simulate the first pull filling the local database.
-    when(deps.pull.pull).thenAnswer((_) async {
+    when(deps.engine.sync).thenAnswer((_) async {
       deps.repository.orders.add([
         sampleWorkOrder(scheduledStart: DateTime(2026, 12, 1, 10)),
       ]);
-      return const PullResult(rowsApplied: 1, rowsPruned: 0);
+      return emptySync;
     });
     await getIt<LocaleCubit>().setLocale(const Locale('en'));
 
     await tester.pumpWidget(const FieldSyncApp());
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
-    verifyNever(deps.pull.pull);
+    verifyNever(deps.engine.sync);
 
     await tester.enterText(
       find.byType(TextFormField).first,
@@ -38,7 +37,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
 
-    verify(deps.pull.pull).called(1);
+    verify(deps.engine.sync).called(1);
     expect(find.text('Work orders'), findsOneWidget);
     expect(find.text('Fix freezer'.isolated), findsOneWidget);
 

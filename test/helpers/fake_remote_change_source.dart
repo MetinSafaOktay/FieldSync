@@ -1,3 +1,4 @@
+import 'package:fieldsync/core/error/failures.dart';
 import 'package:fieldsync/core/sync/remote_change_source.dart';
 
 /// In-memory stand-in for the Supabase tables, already filtered by what
@@ -15,6 +16,78 @@ class FakeRemoteChangeSource implements RemoteChangeSource {
 
   void remove(String table, String id) =>
       tables[table]?.removeWhere((r) => r['id'] == id);
+
+  JsonRow? row(String table, String id) =>
+      tables[table]?.where((r) => r['id'] == id).firstOrNull;
+
+  /// Every batch received by [push].
+  final List<List<JsonRow>> pushed = [];
+
+  /// Makes the next [push] fail as if the device were offline.
+  bool offline = false;
+
+  /// Columns the fake server refuses, mimicking the write guards.
+  Set<String> forbiddenColumns = {};
+
+  int _clock = 100;
+
+  /// Simplified `push_changes`: version check, apply, bump version.
+  @override
+  Future<List<JsonRow>> push(List<JsonRow> changes) async {
+    if (offline) throw const NetworkFailure('offline');
+    pushed.add(changes);
+    return [for (final c in changes) _apply(c)];
+  }
+
+  JsonRow _apply(JsonRow c) {
+    final table = c['table'] as String;
+    final id = c['row_id'] as String;
+    final fields = (c['fields'] as Map).cast<String, Object?>();
+    final result = <String, Object?>{'change_id': c['change_id']};
+    final bad = fields.keys.where(forbiddenColumns.contains);
+    if (bad.isNotEmpty) {
+      return result
+        ..['status'] = 'rejected'
+        ..['error'] = 'column ${bad.first} is not writable';
+    }
+    final updatedAt = ts(30, _clock++ % 60);
+    if (c['op'] == 'insert') {
+      final created = <String, Object?>{
+        'id': id,
+        ...fields,
+        'author_id': 'tech-1',
+        'version': 1,
+        'created_at': updatedAt,
+        'updated_at': updatedAt,
+        'deleted_at': null,
+      };
+      put(table, created);
+      return result
+        ..['status'] = 'applied'
+        ..['row'] = created;
+    }
+    final current = row(table, id);
+    if (current == null) {
+      return result
+        ..['status'] = 'rejected'
+        ..['error'] = 'not_found';
+    }
+    if (current['version'] != c['base_version']) {
+      return result
+        ..['status'] = 'conflict'
+        ..['row'] = current;
+    }
+    final updated = {
+      ...current,
+      ...fields,
+      'version': (current['version']! as int) + 1,
+      'updated_at': updatedAt,
+    };
+    put(table, updated);
+    return result
+      ..['status'] = 'applied'
+      ..['row'] = updated;
+  }
 
   @override
   Future<List<JsonRow>> fetchChanges(

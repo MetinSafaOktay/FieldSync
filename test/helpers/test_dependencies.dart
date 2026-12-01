@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:fieldsync/core/di/injection.dart';
+import 'package:fieldsync/core/network/connectivity_service.dart';
 import 'package:fieldsync/core/sync/pull_service.dart';
+import 'package:fieldsync/core/sync/push_service.dart';
+import 'package:fieldsync/core/sync/sync_engine.dart';
 import 'package:fieldsync/core/utils/clock.dart';
 import 'package:fieldsync/features/auth/domain/entities/app_user.dart';
 import 'package:fieldsync/features/auth/domain/repositories/auth_repository.dart';
@@ -61,9 +64,52 @@ class FakeWorkOrderRepository implements WorkOrderRepository {
         ? null
         : WorkOrderDetail(workOrder: w, checklist: checklists[id] ?? const []);
   });
+
+  final List<String> actions = [];
+
+  @override
+  Future<void> advanceStatus(String workOrderId) async {
+    actions.add('advance:$workOrderId');
+    orders.add([
+      for (final w in orders.value)
+        w.id == workOrderId && w.status.next != null
+            ? w.copyWith(status: w.status.next!, hasPendingChanges: true)
+            : w,
+    ]);
+  }
+
+  @override
+  Future<void> setChecklistItemDone(
+    String itemId, {
+    required bool done,
+  }) async => actions.add('check:$itemId:$done');
+
+  @override
+  Future<void> addNote(String workOrderId, String body) async =>
+      actions.add('note:$workOrderId:$body');
 }
 
 class MockPullService extends Mock implements PullService {}
+
+class MockSyncEngine extends Mock implements SyncEngine {}
+
+class FakeConnectivity implements ConnectivityService {
+  FakeConnectivity({this.online = true});
+
+  bool online;
+  final _changes = StreamController<bool>.broadcast();
+
+  void set(bool value) {
+    online = value;
+    _changes.add(value);
+  }
+
+  @override
+  Future<bool> isOnline() async => online;
+
+  @override
+  Stream<bool> watchOnline() => _changes.stream;
+}
 
 class FixedClock extends Clock {
   FixedClock(this.value);
@@ -91,10 +137,16 @@ WorkOrder sampleWorkOrder({
 );
 
 final class TestDeps {
-  TestDeps(this.repository, this.pull);
+  TestDeps(this.repository, this.engine, this.connectivity);
   final FakeWorkOrderRepository repository;
-  final MockPullService pull;
+  final MockSyncEngine engine;
+  final FakeConnectivity connectivity;
 }
+
+const emptySync = SyncResult(
+  push: PushResult(),
+  pull: PullResult(rowsApplied: 0, rowsPruned: 0),
+);
 
 /// Registers the app's dependencies with in-memory fakes.
 Future<TestDeps> setUpTestDependencies({AppUser? user, DateTime? now}) async {
@@ -104,10 +156,12 @@ Future<TestDeps> setUpTestDependencies({AppUser? user, DateTime? now}) async {
   final clock = FixedClock(now ?? DateTime(2026, 12, 1, 9));
   final auth = FakeAuthRepository(user);
   final repository = FakeWorkOrderRepository();
-  final pull = MockPullService();
+  final engine = MockSyncEngine();
+  final connectivity = FakeConnectivity();
+  when(engine.sync).thenAnswer((_) async => emptySync);
   when(
-    pull.pull,
-  ).thenAnswer((_) async => const PullResult(rowsApplied: 0, rowsPruned: 0));
+    engine.watchOutbox,
+  ).thenAnswer((_) => Stream.value(const OutboxSummary()));
 
   getIt
     ..registerSingleton<Clock>(clock)
@@ -115,10 +169,10 @@ Future<TestDeps> setUpTestDependencies({AppUser? user, DateTime? now}) async {
     ..registerSingleton<WorkOrderRepository>(repository)
     ..registerSingleton(LocaleCubit(prefs))
     ..registerSingleton(AuthCubit(auth))
-    ..registerSingleton(SyncCubit(pull, prefs, clock))
+    ..registerSingleton(SyncCubit(engine, prefs, clock, connectivity))
     ..registerFactory(() => LoginCubit(auth))
     ..registerFactory(() => WorkOrdersBloc(repository, clock))
     ..registerFactory(() => WorkOrderDetailCubit(repository));
 
-  return TestDeps(repository, pull);
+  return TestDeps(repository, engine, connectivity);
 }
