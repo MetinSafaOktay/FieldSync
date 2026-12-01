@@ -19,7 +19,14 @@ part 'app_database.g.dart';
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'fieldsync'));
+    : super(
+        executor ??
+            driftDatabase(
+              name: 'fieldsync',
+              // The background sync isolate and the UI share one database.
+              native: const DriftNativeOptions(shareAcrossIsolates: true),
+            ),
+      );
 
   @override
   int get schemaVersion => 4;
