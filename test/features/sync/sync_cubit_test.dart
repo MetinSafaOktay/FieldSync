@@ -14,6 +14,7 @@ void main() {
   final now = DateTime(2026, 12, 1, 9, 30);
   late MockSyncEngine engine;
   late FakeConnectivity connectivity;
+  late FakeBackgroundScheduler background;
   late StreamController<OutboxSummary> outbox;
   late SharedPreferences prefs;
 
@@ -22,6 +23,7 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     engine = MockSyncEngine();
     connectivity = FakeConnectivity();
+    background = FakeBackgroundScheduler();
     outbox = StreamController<OutboxSummary>.broadcast();
     when(engine.sync).thenAnswer((_) async => emptySync);
     when(engine.watchOutbox).thenAnswer((_) => outbox.stream);
@@ -30,7 +32,8 @@ void main() {
   tearDown(() => outbox.close());
 
   // Default debounce of two seconds.
-  SyncCubit build() => SyncCubit(engine, prefs, FixedClock(now), connectivity);
+  SyncCubit build() =>
+      SyncCubit(engine, prefs, FixedClock(now), connectivity, background);
 
   test('a successful sync records its time', () async {
     final cubit = build();
@@ -119,4 +122,18 @@ void main() {
     expect(prefs.getString('last_synced_at'), isNull);
     await cubit.close();
   });
+
+  test(
+    'signing in schedules background sync, signing out cancels it',
+    () async {
+      final cubit = build();
+
+      await cubit.start();
+      expect(background.enabled, isTrue);
+
+      await cubit.reset();
+      expect(background.enabled, isFalse);
+      await cubit.close();
+    },
+  );
 }
