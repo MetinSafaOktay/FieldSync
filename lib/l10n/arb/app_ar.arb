@@ -1,0 +1,13 @@
+{
+  "@@locale": "ar",
+  "appTitle": "FieldSync",
+  "workOrdersTitle": "أوامر العمل",
+  "workOrdersEmpty": "لا توجد أوامر عمل مسندة إليك بعد.",
+  "settingsTitle": "الإعدادات",
+  "languageLabel": "اللغة",
+  "languageSystem": "لغة النظام",
+  "languageEnglish": "English",
+  "languageTurkish": "Türkçe",
+  "languageArabic": "العربية",
+  "pendingChanges": "{count, plural, =0{تمت مزامنة جميع التغييرات} =1{تغيير واحد بانتظار المزامنة} =2{تغييران بانتظار المزامنة} few{{count} تغييرات بانتظار المزامنة} many{{count} تغييرًا بانتظار المزامنة} other{{count} تغيير بانتظار المزامنة}}"
+}

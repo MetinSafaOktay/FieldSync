@@ -1,0 +1,13 @@
+{
+  "@@locale": "tr",
+  "appTitle": "FieldSync",
+  "workOrdersTitle": "İş emirleri",
+  "workOrdersEmpty": "Size henüz atanmış bir iş emri yok.",
+  "settingsTitle": "Ayarlar",
+  "languageLabel": "Dil",
+  "languageSystem": "Sistem varsayılanı",
+  "languageEnglish": "English",
+  "languageTurkish": "Türkçe",
+  "languageArabic": "العربية",
+  "pendingChanges": "{count, plural, =0{Tüm değişiklikler senkronize} other{{count} değişiklik senkronizasyon bekliyor}}"
+}

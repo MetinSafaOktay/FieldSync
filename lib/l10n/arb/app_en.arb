@@ -1,0 +1,26 @@
+{
+  "@@locale": "en",
+  "appTitle": "FieldSync",
+  "@appTitle": { "description": "Application name" },
+  "workOrdersTitle": "Work orders",
+  "@workOrdersTitle": { "description": "Title of the work order list screen" },
+  "workOrdersEmpty": "No work orders assigned to you yet.",
+  "@workOrdersEmpty": { "description": "Shown when the technician has no work orders" },
+  "settingsTitle": "Settings",
+  "@settingsTitle": { "description": "Title of the settings screen" },
+  "languageLabel": "Language",
+  "@languageLabel": { "description": "Label of the language selector" },
+  "languageSystem": "System default",
+  "@languageSystem": { "description": "Option to follow the device language" },
+  "languageEnglish": "English",
+  "@languageEnglish": {},
+  "languageTurkish": "Türkçe",
+  "@languageTurkish": {},
+  "languageArabic": "العربية",
+  "@languageArabic": {},
+  "pendingChanges": "{count, plural, =0{All changes synced} =1{1 change waiting to sync} other{{count} changes waiting to sync}}",
+  "@pendingChanges": {
+    "description": "Sync status summary",
+    "placeholders": { "count": { "type": "int" } }
+  }
+}
