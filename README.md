@@ -155,5 +155,5 @@ This applies the migrations and seeds three test accounts (password `fieldsync-d
 - [x] Local database and offline reads (incremental pull)
 - [x] Offline writes with outbox and push
 - [x] Conflict resolution (field-level merge, review screen)
-- [ ] Photos and signatures with upload queue
+- [x] Photos and signatures with upload queue
 - [ ] Background sync, CI, demo
