@@ -57,6 +57,34 @@ class FakeDispatchRepository implements DispatchRepository {
   @override
   Future<List<Customer>> customers() async => customersList;
 
+  final createdCustomers = <CustomerDraft>[];
+  final updatedCustomers = <(String id, int version, CustomerDraft draft)>[];
+
+  @override
+  Future<Customer> createCustomer(CustomerDraft draft) async {
+    await _write(() => createdCustomers.add(draft));
+    return Customer(
+      id: 'new-customer',
+      name: draft.name,
+      address: draft.address,
+    );
+  }
+
+  @override
+  Future<Customer> updateCustomer(
+    String id,
+    int version,
+    CustomerDraft draft,
+  ) async {
+    await _write(() => updatedCustomers.add((id, version, draft)));
+    return Customer(
+      id: id,
+      name: draft.name,
+      address: draft.address,
+      version: version + 1,
+    );
+  }
+
   @override
   Future<String> create(WorkOrderDraft draft) async {
     await _write(() => created.add(draft));
