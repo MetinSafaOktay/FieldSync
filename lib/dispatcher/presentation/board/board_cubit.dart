@@ -165,8 +165,14 @@ class BoardCubit extends Cubit<BoardState> {
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _flashTimers = <String, Timer>{};
 
+  /// Bumped by every start/reset; a call that was overtaken by a newer one
+  /// while it waited (sign-out quickly followed by sign-in) gives up.
+  int _generation = 0;
+
   Future<void> start() async {
+    final generation = ++_generation;
     await _stop();
+    if (generation != _generation || isClosed) return;
     _subscriptions
       ..add(
         _repository.watchBoard().listen(
@@ -227,6 +233,18 @@ class BoardCubit extends Cubit<BoardState> {
     };
   }
 
+  /// Stops listening and forgets everything, e.g. on sign-out.
+  Future<void> reset() async {
+    final generation = ++_generation;
+    await _stop();
+    if (generation != _generation || isClosed) return;
+    for (final t in _flashTimers.values) {
+      t.cancel();
+    }
+    _flashTimers.clear();
+    emit(const BoardState());
+  }
+
   /// Starts over after a failed first load.
   Future<void> retry() async {
     emit(state.copyWith(status: BoardStatus.loading, failure: () => null));
@@ -234,10 +252,12 @@ class BoardCubit extends Cubit<BoardState> {
   }
 
   Future<void> _stop() async {
-    for (final s in _subscriptions) {
+    // Detach first: an overlapping start/reset may run _stop concurrently.
+    final subscriptions = List.of(_subscriptions);
+    _subscriptions.clear();
+    for (final s in subscriptions) {
       await s.cancel();
     }
-    _subscriptions.clear();
   }
 
   void setView(BoardView view) => emit(state.copyWith(view: view));
