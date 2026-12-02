@@ -16,7 +16,30 @@ abstract class Customer with _$Customer {
     required String id,
     required String name,
     required String address,
+    String? phone,
+    String? email,
+
+    /// Server version the row was loaded at; sent back with edits.
+    @Default(1) int version,
   }) = _Customer;
+}
+
+/// Values for creating or editing a customer.
+@freezed
+abstract class CustomerDraft with _$CustomerDraft {
+  const factory CustomerDraft({
+    required String name,
+    required String address,
+    String? phone,
+    String? email,
+  }) = _CustomerDraft;
+
+  factory CustomerDraft.fromCustomer(Customer c) => CustomerDraft(
+    name: c.name,
+    address: c.address,
+    phone: c.phone,
+    email: c.email,
+  );
 }
 
 /// A work order as the office sees it: every assignee, live.

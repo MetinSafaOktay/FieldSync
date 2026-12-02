@@ -21,6 +21,12 @@ abstract interface class DispatchRepository {
 
   Future<List<Customer>> customers();
 
+  Future<Customer> createCustomer(CustomerDraft draft);
+
+  /// Throws `StaleWriteFailure` if the customer changed since [version]
+  /// was loaded.
+  Future<Customer> updateCustomer(String id, int version, CustomerDraft draft);
+
   /// Returns the new work order's id.
   Future<String> create(WorkOrderDraft draft);
 

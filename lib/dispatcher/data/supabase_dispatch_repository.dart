@@ -32,7 +32,7 @@ class SupabaseDispatchRepository implements DispatchRepository {
   @override
   Stream<List<BoardWorkOrder>> watchBoard() => _liveQuery(
     name: 'board',
-    tables: const ['work_orders', 'checklist_items'],
+    tables: const ['work_orders', 'checklist_items', 'customers'],
     reportsLiveness: true,
     load: _loadBoard,
   );
@@ -187,21 +187,63 @@ class SupabaseDispatchRepository implements DispatchRepository {
     ];
   });
 
+  static const _customerColumns = 'id, name, address, phone, email, version';
+
+  static Customer _customer(Map<String, dynamic> r) => Customer(
+    id: r['id'] as String,
+    name: r['name'] as String,
+    address: r['address'] as String,
+    phone: r['phone'] as String?,
+    email: r['email'] as String?,
+    version: r['version'] as int,
+  );
+
+  static Map<String, Object?> _customerValues(CustomerDraft d) {
+    String? blankToNull(String? v) =>
+        v == null || v.trim().isEmpty ? null : v.trim();
+    return {
+      'name': d.name.trim(),
+      'address': d.address.trim(),
+      'phone': blankToNull(d.phone),
+      'email': blankToNull(d.email),
+    };
+  }
+
   @override
   Future<List<Customer>> customers() => _guard(() async {
     final rows = await _client
         .from('customers')
-        .select('id, name, address')
+        .select(_customerColumns)
         .isFilter('deleted_at', null)
         .order('name', ascending: true);
-    return [
-      for (final r in rows)
-        Customer(
-          id: r['id'] as String,
-          name: r['name'] as String,
-          address: r['address'] as String,
-        ),
-    ];
+    return rows.map(_customer).toList();
+  });
+
+  @override
+  Future<Customer> createCustomer(CustomerDraft draft) => _guard(() async {
+    final row = await _client
+        .from('customers')
+        .insert({'id': const Uuid().v4(), ..._customerValues(draft)})
+        .select(_customerColumns)
+        .single();
+    return _customer(row);
+  });
+
+  @override
+  Future<Customer> updateCustomer(
+    String id,
+    int version,
+    CustomerDraft draft,
+  ) => _guard(() async {
+    final row = await _client
+        .from('customers')
+        .update(_customerValues(draft))
+        .eq('id', id)
+        .eq('version', version)
+        .select(_customerColumns)
+        .maybeSingle();
+    if (row == null) throw const StaleWriteFailure();
+    return _customer(row);
   });
 
   // ----------------------------------------------------------------- writes
