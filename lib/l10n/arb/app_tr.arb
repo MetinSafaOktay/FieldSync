@@ -163,5 +163,18 @@
   "languageMenu": "Dil",
   "priorityShortLow": "Düşük",
   "priorityShortNormal": "Normal",
-  "priorityShortHigh": "Yüksek"
+  "priorityShortHigh": "Yüksek",
+  "navBoard": "Pano",
+  "navCustomers": "Müşteriler",
+  "newCustomer": "Yeni müşteri",
+  "editCustomer": "Müşteriyi düzenle",
+  "fieldName": "Ad",
+  "fieldAddress": "Adres",
+  "fieldPhone": "Telefon",
+  "nameRequired": "Bir ad gir",
+  "addressRequired": "Bir adres gir",
+  "customerSearchHint": "Ad, adres, telefon, e-posta ara",
+  "noCustomers": "Henüz müşteri yok.",
+  "noMatchingCustomers": "Aramaya uyan müşteri yok.",
+  "customerSaved": "Müşteri kaydedildi"
 }

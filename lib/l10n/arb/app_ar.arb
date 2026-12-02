@@ -163,5 +163,18 @@
   "languageMenu": "اللغة",
   "priorityShortLow": "منخفضة",
   "priorityShortNormal": "عادية",
-  "priorityShortHigh": "عالية"
+  "priorityShortHigh": "عالية",
+  "navBoard": "اللوحة",
+  "navCustomers": "العملاء",
+  "newCustomer": "عميل جديد",
+  "editCustomer": "تعديل العميل",
+  "fieldName": "الاسم",
+  "fieldAddress": "العنوان",
+  "fieldPhone": "الهاتف",
+  "nameRequired": "أدخل اسمًا",
+  "addressRequired": "أدخل عنوانًا",
+  "customerSearchHint": "ابحث بالاسم أو العنوان أو الهاتف أو البريد",
+  "noCustomers": "لا يوجد عملاء بعد.",
+  "noMatchingCustomers": "لا يوجد عملاء يطابقون البحث.",
+  "customerSaved": "تم حفظ العميل"
 }
