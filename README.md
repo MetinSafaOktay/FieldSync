@@ -99,6 +99,12 @@ Supabase directly and stays current through Realtime.
   (`update ... where version = ?`). If a technician changed the row meanwhile, nothing is
   written and the office sees the current state first, the same optimistic concurrency the
   sync protocol uses.
+* **Technicians**: add new hires, edit, reset passwords and deactivate accounts. Creating
+  users needs the Auth admin API, so it runs in the `manage-technicians` edge function,
+  which checks that the caller is a dispatcher before acting with the service role; the
+  browser never sees that key. The office hands the first password over; deactivated
+  technicians can't sign in or be assigned, and an account with open work can't be
+  deactivated until it is reassigned.
 * **Customers**: a searchable customer list to add and edit customers, also straight from
   the work order form without leaving it.
 * **Details**: checklist (the office can add or remove items), notes, photos and the
@@ -128,6 +134,7 @@ lib/
     settings/     language, account
   l10n/arb/       translations (en, tr, ar)
 supabase/
+  functions/      manage-technicians edge function (technician accounts)
   migrations/     schema, row level security, write guards, push_changes, storage
   tests/          pgTAP database tests
   seed.sql        local development data
@@ -241,10 +248,10 @@ adb reverse tcp:54321 tcp:54321
 Local backend:
 
 ```bash
-supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit
+supabase start -x studio,postgres-meta,imgproxy,logflare,vector,supavisor,mailpit
 ```
 
-Realtime stays enabled; the dispatcher board depends on it.
+Realtime and the edge runtime stay enabled; the dispatcher panel depends on both.
 
 This applies the migrations and seeds three test accounts (password `fieldsync-dev`):
 
@@ -261,6 +268,7 @@ The same migrations deploy to a hosted Supabase project:
 ```bash
 supabase link --project-ref <project-ref>
 supabase db push --remote --include-seed   # seed only for a demo project
+supabase functions deploy manage-technicians --remote --use-api
 ```
 
 Put the project URL and its publishable key into `env/prod.json` (same shape as
