@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/date_formatting.dart';
 import '../../../core/l10n/l10n.dart';
-import '../../../features/auth/presentation/cubit/auth_cubit.dart';
-import '../../../features/settings/presentation/cubit/locale_cubit.dart';
 import '../../../features/work_orders/presentation/widgets/status_chip.dart';
 import '../../../features/work_orders/presentation/widgets/work_order_labels.dart';
 import '../../domain/entities/dispatch_entities.dart';
@@ -13,6 +11,7 @@ import '../../routes.dart';
 import '../details/details_panel.dart';
 import '../failure_text.dart';
 import '../form/work_order_form_dialog.dart';
+import '../shell/dispatch_top_bar.dart';
 import 'board_cubit.dart';
 
 /// The office's live board: every work order, filterable by status and
@@ -34,7 +33,7 @@ class BoardPage extends StatelessWidget {
         SnackBar(content: Text(state.failure!.text(context.l10n))),
       ),
       child: Scaffold(
-        appBar: const _TopBar(),
+        appBar: const DispatchTopBar(current: DispatchSection.board),
         body: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -66,100 +65,6 @@ class BoardPage extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Top bar
-// ---------------------------------------------------------------------------
-
-class _TopBar extends StatelessWidget implements PreferredSizeWidget {
-  const _TopBar();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final email = context.select((AuthCubit c) => c.state.user?.email ?? '');
-    return AppBar(
-      automaticallyImplyLeading: false,
-      title: Row(
-        children: [
-          Icon(
-            Icons.sync_alt_rounded,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 12),
-          Text(l10n.dispatchTitle),
-          const SizedBox(width: 16),
-          const _LiveBadge(),
-        ],
-      ),
-      actions: [
-        PopupMenuButton<String>(
-          tooltip: l10n.languageMenu,
-          icon: const Icon(Icons.translate),
-          onSelected: (code) => context.read<LocaleCubit>().setLocale(
-            code == 'system' ? null : Locale(code),
-          ),
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 'system', child: Text(l10n.languageSystem)),
-            PopupMenuItem(value: 'en', child: Text(l10n.languageEnglish)),
-            PopupMenuItem(value: 'tr', child: Text(l10n.languageTurkish)),
-            PopupMenuItem(value: 'ar', child: Text(l10n.languageArabic)),
-          ],
-        ),
-        if (MediaQuery.sizeOf(context).width > 700)
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
-            child: Center(
-              child: Text(email, style: Theme.of(context).textTheme.bodySmall),
-            ),
-          ),
-        IconButton(
-          tooltip: l10n.signOut,
-          icon: const Icon(Icons.logout),
-          onPressed: () => context.read<AuthCubit>().signOut(),
-        ),
-        const SizedBox(width: 8),
-      ],
-    );
-  }
-}
-
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final live = context.select((BoardCubit c) => c.state.live);
-    final scheme = Theme.of(context).colorScheme;
-    final color = live ? Colors.green.shade600 : scheme.outline;
-    return Tooltip(
-      message: live
-          ? context.l10n.liveConnected
-          : context.l10n.liveReconnecting,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            live ? context.l10n.liveConnected : context.l10n.liveReconnecting,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: color),
-          ),
-        ],
       ),
     );
   }
