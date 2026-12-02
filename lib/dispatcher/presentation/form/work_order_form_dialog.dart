@@ -281,7 +281,11 @@ class _WorkOrderFormDialogState extends State<_WorkOrderFormDialog> {
               decoration: InputDecoration(labelText: l10n.fieldTechnician),
               items: [
                 DropdownMenuItem(child: Text(l10n.unassigned)),
-                for (final t in state.technicians)
+                // Inactive technicians can't get new work; the current
+                // assignee stays selectable so editing keeps it.
+                for (final t in state.technicians.where(
+                  (t) => t.active || t.id == _initial.assigneeId,
+                ))
                   DropdownMenuItem(value: t.id, child: Text(t.fullName)),
               ],
               onChanged: busy ? null : (v) => setState(() => _assigneeId = v),

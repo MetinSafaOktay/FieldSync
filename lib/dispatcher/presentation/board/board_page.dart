@@ -117,7 +117,7 @@ class _Sidebar extends StatelessWidget {
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
-        for (final t in state.technicians)
+        for (final t in state.technicians.where((t) => t.active))
           entry(AssignedTo(t.id), _Avatar(name: t.fullName), t.fullName),
       ],
     );
@@ -246,7 +246,7 @@ class _Toolbar extends StatelessWidget {
                   value: const Unassigned(),
                   child: Text(l10n.unassigned),
                 ),
-                for (final t in state.technicians)
+                for (final t in state.technicians.where((t) => t.active))
                   DropdownMenuItem(
                     value: AssignedTo(t.id),
                     child: Text(t.fullName),
