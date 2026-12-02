@@ -8,11 +8,13 @@ import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import 'presentation/board/board_page.dart';
 import 'presentation/customers/customers_page.dart';
+import 'presentation/technicians/technicians_page.dart';
 
 abstract final class DispatchRoutes {
   static const login = '/login';
   static const board = '/';
   static const customers = '/customers';
+  static const technicians = '/technicians';
   static String workOrder(String id) => '/work-orders/$id';
 }
 
@@ -49,6 +51,10 @@ GoRouter createDispatchRouter(AuthCubit auth) => GoRouter(
     GoRoute(
       path: DispatchRoutes.customers,
       pageBuilder: (_, _) => const NoTransitionPage(child: CustomersPage()),
+    ),
+    GoRoute(
+      path: DispatchRoutes.technicians,
+      pageBuilder: (_, _) => const NoTransitionPage(child: TechniciansPage()),
     ),
   ],
 );
