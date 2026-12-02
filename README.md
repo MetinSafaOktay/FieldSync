@@ -99,6 +99,8 @@ Supabase directly and stays current through Realtime.
   (`update ... where version = ?`). If a technician changed the row meanwhile, nothing is
   written and the office sees the current state first, the same optimistic concurrency the
   sync protocol uses.
+* **Customers**: a searchable customer list to add and edit customers, also straight from
+  the work order form without leaving it.
 * **Details**: checklist (the office can add or remove items), notes, photos and the
   customer signature through short-lived signed URLs.
 * Only accounts with the dispatcher role get in; row level security grants dispatchers
