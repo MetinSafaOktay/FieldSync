@@ -62,6 +62,14 @@ class WorkOrderFormCubit extends Cubit<WorkOrderFormState> {
     }
   }
 
+  /// A customer was created from within the form; offer it right away.
+  void customerAdded(Customer customer) => emit(
+    state.copyWith(
+      customers: [...state.customers, customer]
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+    ),
+  );
+
   Future<void> submit(WorkOrderDraft draft) async {
     if (state.status == FormStatus.submitting) return;
     emit(state.copyWith(status: FormStatus.submitting));

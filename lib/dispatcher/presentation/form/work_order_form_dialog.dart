@@ -8,6 +8,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../features/work_orders/domain/entities/work_order_enums.dart';
 import '../../domain/entities/dispatch_entities.dart';
 import '../../domain/repositories/dispatch_repository.dart';
+import '../customers/customer_form_dialog.dart';
 import '../failure_text.dart';
 import 'work_order_form_cubit.dart';
 
@@ -97,6 +98,14 @@ class _WorkOrderFormDialogState extends State<_WorkOrderFormDialog> {
     );
     if (picked == null) return;
     setState(() => start ? _start = picked : _end = picked);
+  }
+
+  Future<void> _addCustomer() async {
+    final cubit = context.read<WorkOrderFormCubit>();
+    final customer = await showCustomerForm(context);
+    if (customer == null) return;
+    cubit.customerAdded(customer);
+    setState(() => _customerId = customer.id);
   }
 
   void _submit() {
@@ -197,22 +206,43 @@ class _WorkOrderFormDialogState extends State<_WorkOrderFormDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _customerId,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: l10n.fieldCustomer),
-              items: [
-                for (final c in state.customers)
-                  DropdownMenuItem(
-                    value: c.id,
-                    child: Text(
-                      '${c.name} · ${c.address}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    // Rebuilt when a customer is added from here, so the
+                    // new one shows up selected.
+                    key: ValueKey(_customerId),
+                    initialValue: _customerId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l10n.fieldCustomer),
+                    items: [
+                      for (final c in state.customers)
+                        DropdownMenuItem(
+                          value: c.id,
+                          child: Text(
+                            '${c.name} · ${c.address}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: busy
+                        ? null
+                        : (v) => setState(() => _customerId = v),
+                    validator: (v) => v == null ? l10n.customerRequired : null,
                   ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 8),
+                  child: IconButton.filledTonal(
+                    tooltip: l10n.newCustomer,
+                    onPressed: busy ? null : _addCustomer,
+                    icon: const Icon(Icons.person_add_alt_1_outlined),
+                  ),
+                ),
               ],
-              onChanged: busy ? null : (v) => setState(() => _customerId = v),
-              validator: (v) => v == null ? l10n.customerRequired : null,
             ),
             gap,
             TextFormField(
