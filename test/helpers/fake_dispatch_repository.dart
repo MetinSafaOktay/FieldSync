@@ -57,6 +57,62 @@ class FakeDispatchRepository implements DispatchRepository {
   @override
   Future<List<Customer>> customers() async => customersList;
 
+  List<TechnicianAccount> accounts = const [
+    TechnicianAccount(
+      id: 't1',
+      fullName: 'Ayşe Yılmaz',
+      email: 'tech.ayse@fieldsync.test',
+      active: true,
+      version: 1,
+      openWorkOrders: 3,
+    ),
+    TechnicianAccount(
+      id: 't2',
+      fullName: 'Omar Haddad',
+      email: 'tech.omar@fieldsync.test',
+      active: true,
+      version: 1,
+    ),
+  ];
+  final createdTechnicians = <NewTechnician>[];
+  final activeChanges = <(String id, bool active)>[];
+  final passwordResets = <(String id, String password)>[];
+
+  @override
+  Future<List<TechnicianAccount>> technicianAccounts() async => accounts;
+
+  @override
+  Future<void> createTechnician(NewTechnician technician) =>
+      _write(() => createdTechnicians.add(technician));
+
+  @override
+  Future<void> updateTechnician(
+    String id,
+    int version, {
+    required String fullName,
+    String? phone,
+  }) => _write(() {
+    accounts = [
+      for (final a in accounts)
+        a.id == id
+            ? a.copyWith(fullName: fullName, phone: phone, version: version + 1)
+            : a,
+    ];
+  });
+
+  @override
+  Future<void> setTechnicianActive(String id, {required bool active}) =>
+      _write(() {
+        activeChanges.add((id, active));
+        accounts = [
+          for (final a in accounts) a.id == id ? a.copyWith(active: active) : a,
+        ];
+      });
+
+  @override
+  Future<void> resetTechnicianPassword(String id, String password) =>
+      _write(() => passwordResets.add((id, password)));
+
   final createdCustomers = <CustomerDraft>[];
   final updatedCustomers = <(String id, int version, CustomerDraft draft)>[];
 

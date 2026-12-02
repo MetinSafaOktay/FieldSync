@@ -138,4 +138,25 @@ void main() {
       await cubit.close();
     },
   );
+
+  test(
+    'a sign-out overtaken by a new sign-in does not wipe the board',
+    () async {
+      final cubit = BoardCubit(repository);
+      await cubit.start();
+      repository.board.add(orders);
+      await pumpEventQueue();
+
+      final reset = cubit.reset();
+      final restart = cubit.start();
+      await Future.wait([reset, restart]);
+      repository.board.add(orders);
+      repository.live.add(true);
+      await pumpEventQueue();
+
+      expect(cubit.state.status, BoardStatus.ready);
+      expect(cubit.state.live, isTrue);
+      await cubit.close();
+    },
+  );
 }
