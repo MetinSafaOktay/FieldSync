@@ -83,7 +83,7 @@ reset role;
 select is(
   (select array_agg(tablename::text order by tablename) from pg_publication_tables
    where pubname = 'supabase_realtime' and schemaname = 'public'),
-  array['attachments', 'checklist_items', 'work_order_notes', 'work_orders'],
+  array['attachments', 'checklist_items', 'customers', 'work_order_notes', 'work_orders'],
   'work order tables are published for realtime');
 
 select is(
