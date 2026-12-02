@@ -6,6 +6,10 @@ extension DispatchFailureText on Failure {
     NetworkFailure() => l10n.dispatchNetworkError,
     StaleWriteFailure() => l10n.staleWrite,
     AccessDeniedFailure() => l10n.noPermission,
+    ValidationFailure(code: ValidationCode.emailTaken) => l10n.emailTaken,
+    ValidationFailure(code: ValidationCode.weakPassword) => l10n.weakPassword,
+    ValidationFailure(code: ValidationCode.hasOpenWorkOrders) =>
+      l10n.hasOpenWorkOrders,
     InvalidCredentialsFailure() ||
     ValidationFailure() ||
     UnknownFailure() => l10n.genericError,

@@ -16,6 +16,11 @@ class SupabaseDispatchRepository implements DispatchRepository {
   final SupabaseClient _client;
   final _live = BehaviorSubject<bool>.seeded(false);
 
+  /// The board subscription currently reporting liveness. A board that is
+  /// being torn down (e.g. after signing out and in again) must not
+  /// overwrite the state of its successor.
+  Object? _liveOwner;
+
   /// Signed attachment URLs by storage path, reused until shortly before
   /// they expire so images don't reload on every change notification.
   final _signedUrls = <String, (String, DateTime)>{};
@@ -177,14 +182,92 @@ class SupabaseDispatchRepository implements DispatchRepository {
   Future<List<Technician>> technicians() => _guard(() async {
     final rows = await _client
         .from('profiles')
-        .select('id, full_name')
+        .select('id, full_name, deleted_at')
         .eq('role', 'technician')
-        .isFilter('deleted_at', null)
         .order('full_name', ascending: true);
     return [
       for (final r in rows)
-        Technician(id: r['id'] as String, fullName: r['full_name'] as String),
+        Technician(
+          id: r['id'] as String,
+          fullName: r['full_name'] as String,
+          active: r['deleted_at'] == null,
+        ),
     ];
+  });
+
+  @override
+  Future<List<TechnicianAccount>> technicianAccounts() => _guard(() async {
+    final rows = await _client.rpc<List<dynamic>>('list_technicians');
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        TechnicianAccount(
+          id: r['id'] as String,
+          fullName: r['full_name'] as String,
+          email: r['email'] as String,
+          phone: r['phone'] as String?,
+          active: r['active'] as bool,
+          version: r['version'] as int,
+          openWorkOrders: r['open_work_orders'] as int,
+        ),
+    ];
+  });
+
+  @override
+  Future<void> createTechnician(NewTechnician technician) => _admin({
+    'action': 'create',
+    'full_name': technician.fullName.trim(),
+    'email': technician.email.trim(),
+    'phone': technician.phone?.trim(),
+    'password': technician.password,
+  });
+
+  @override
+  Future<void> updateTechnician(
+    String id,
+    int version, {
+    required String fullName,
+    String? phone,
+  }) => _guard(() async {
+    final rows = await _client
+        .from('profiles')
+        .update({
+          'full_name': fullName.trim(),
+          'phone': (phone == null || phone.trim().isEmpty)
+              ? null
+              : phone.trim(),
+        })
+        .eq('id', id)
+        .eq('version', version)
+        .select('id');
+    if (rows.isEmpty) throw const StaleWriteFailure();
+  });
+
+  @override
+  Future<void> setTechnicianActive(String id, {required bool active}) =>
+      _admin({'action': 'set_active', 'user_id': id, 'active': active});
+
+  @override
+  Future<void> resetTechnicianPassword(String id, String password) =>
+      _admin({'action': 'reset_password', 'user_id': id, 'password': password});
+
+  /// Account changes that need the Auth admin API go through the
+  /// `manage-technicians` edge function, which checks the caller's role.
+  Future<void> _admin(Map<String, Object?> body) => _guard(() async {
+    try {
+      await _client.functions.invoke('manage-technicians', body: body);
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final code = details is Map ? details['error'] : null;
+      throw switch (code) {
+        'email_exists' => const ValidationFailure(ValidationCode.emailTaken),
+        'weak_password' => const ValidationFailure(ValidationCode.weakPassword),
+        'has_open_work_orders' => const ValidationFailure(
+          ValidationCode.hasOpenWorkOrders,
+        ),
+        'forbidden' || 'not_signed_in' => AccessDeniedFailure('$code'),
+        _ => UnknownFailure('${e.status} $code'),
+      };
+    }
   });
 
   static const _customerColumns = 'id, name, address, phone, email, version';
@@ -346,6 +429,7 @@ class SupabaseDispatchRepository implements DispatchRepository {
     RealtimeChannel? channel;
     Timer? debounce;
     var closed = false;
+    final owner = Object();
 
     Future<void> reload() async {
       try {
@@ -374,17 +458,26 @@ class SupabaseDispatchRepository implements DispatchRepository {
         }
         channel = ch.subscribe((status, _) {
           final up = status == RealtimeSubscribeStatus.subscribed;
-          if (reportsLiveness) _live.add(up);
+          if (closed) return;
+          if (reportsLiveness) {
+            _liveOwner = owner;
+            _live.add(up);
+          }
           // Catch up on anything that changed while (re)connecting.
           if (up) unawaited(reload());
         });
       },
-      onCancel: () async {
+      onCancel: () {
         closed = true;
         debounce?.cancel();
-        if (reportsLiveness) _live.add(false);
-        if (channel != null) await _client.removeChannel(channel!);
-        await controller.close();
+        if (reportsLiveness && identical(_liveOwner, owner)) {
+          _liveOwner = null;
+          _live.add(false);
+        }
+        // Leaving a channel waits for the server's reply (or a timeout);
+        // don't hold up the cancel, a new session may be starting already.
+        if (channel != null) unawaited(_client.removeChannel(channel!));
+        unawaited(controller.close());
       },
     );
     return controller.stream;

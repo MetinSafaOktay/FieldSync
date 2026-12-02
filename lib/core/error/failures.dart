@@ -50,4 +50,8 @@ enum ValidationCode {
   workOrderClosed,
   emptyNote,
   signatureRequired,
+  // Technician accounts (dispatcher panel)
+  emailTaken,
+  weakPassword,
+  hasOpenWorkOrders,
 }

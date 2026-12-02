@@ -6,8 +6,40 @@ part 'dispatch_entities.freezed.dart';
 
 @freezed
 abstract class Technician with _$Technician {
-  const factory Technician({required String id, required String fullName}) =
-      _Technician;
+  const factory Technician({
+    required String id,
+    required String fullName,
+
+    /// Deactivated technicians keep their name on past work orders but
+    /// can't be assigned new ones.
+    @Default(true) bool active,
+  }) = _Technician;
+}
+
+/// A technician's account as managed by the office.
+@freezed
+abstract class TechnicianAccount with _$TechnicianAccount {
+  const factory TechnicianAccount({
+    required String id,
+    required String fullName,
+    required String email,
+    required bool active,
+    required int version,
+    @Default(0) int openWorkOrders,
+    String? phone,
+  }) = _TechnicianAccount;
+}
+
+/// A new technician account with its first password, which the office
+/// hands over to the technician.
+@freezed
+abstract class NewTechnician with _$NewTechnician {
+  const factory NewTechnician({
+    required String fullName,
+    required String email,
+    required String password,
+    String? phone,
+  }) = _NewTechnician;
 }
 
 @freezed

@@ -17,7 +17,28 @@ abstract interface class DispatchRepository {
   /// Emits true while the realtime connection is up.
   Stream<bool> watchLive();
 
+  /// Every technician, active or not (see [Technician.active]).
   Future<List<Technician>> technicians();
+
+  Future<List<TechnicianAccount>> technicianAccounts();
+
+  /// Throws `ValidationFailure` with `emailTaken` or `weakPassword`.
+  Future<void> createTechnician(NewTechnician technician);
+
+  /// Name and phone. Throws `StaleWriteFailure` if the profile changed
+  /// since [version] was loaded.
+  Future<void> updateTechnician(
+    String id,
+    int version, {
+    required String fullName,
+    String? phone,
+  });
+
+  /// Deactivating blocks sign-in and assignment; throws `ValidationFailure`
+  /// with `hasOpenWorkOrders` while work is still assigned.
+  Future<void> setTechnicianActive(String id, {required bool active});
+
+  Future<void> resetTechnicianPassword(String id, String password);
 
   Future<List<Customer>> customers();
 
